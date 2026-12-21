@@ -506,7 +506,7 @@
     const msg  = document.getElementById('gp-freq-msg');
     if (val) val.textContent = done;
     if (tgt) tgt.textContent = ` / ${target} ${period}`;
-    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#007AFF'; }
+    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#8B6CFF'; }
     if (msg) { msg.textContent = reached ? '🎉 Goal reached — great work!' : freqGoalMsg(done, target); msg.style.color = reached ? '#30D158' : ''; }
   }
 
@@ -524,7 +524,7 @@
     const msg  = document.getElementById('gp-vol-msg');
     if (val) val.textContent = fmtInt(current);
     if (tgt) tgt.textContent = ` / ${fmtInt(target)} ⚡ this week`;
-    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#007AFF'; }
+    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#8B6CFF'; }
     let msgText;
     if (reached)      msgText = '🎉 Goal reached — great work!';
     else if (current === 0) msgText = `Hit ⚡ ${fmtInt(target)} this week — let's go!`;
@@ -551,7 +551,7 @@
     const disp = document.getElementById('gp-ex-target-display-' + idx);
     if (val) val.textContent = current;
     if (tgt) tgt.textContent = ` / ${target} ${unit}`;
-    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#007AFF'; }
+    if (bar) { bar.style.width = pct + '%'; bar.style.background = reached ? '#30D158' : '#8B6CFF'; }
     if (disp) disp.textContent = target;
   }
 
@@ -756,7 +756,7 @@
       const target  = g.target || 10;
       const pct     = target > 0 ? Math.min(100, Math.round(current / target * 100)) : 0;
       const reached = current >= target && target > 0;
-      const barColor = reached ? '#30D158' : '#007AFF';
+      const barColor = reached ? '#30D158' : '#8B6CFF';
 
       const topCenter = g.name
         ? `<span class="ex-goal-name">${g.name}</span>`
@@ -1040,8 +1040,8 @@
         </div>
         <div style="margin:1rem var(--gutter,1rem) 0">
           <div id="acct-err" style="color:${_acctMsgColor};font-size:.8125rem;margin-bottom:.5rem;min-height:1em">${esc(_acctMsg)}</div>
-          <button id="acct-login" style="${btnCss};background:#007AFF;color:#fff"${_acctBusy ? ' disabled' : ''}>${_acctBusy ? 'Please wait…' : 'Log in'}</button>
-          <button id="acct-signup" style="${btnCss};background:#1C1C1E;color:#007AFF"${_acctBusy ? ' disabled' : ''}>Create account</button>
+          <button id="acct-login" style="${btnCss};background:#7B5CF0;color:#fff"${_acctBusy ? ' disabled' : ''}>${_acctBusy ? 'Please wait…' : 'Log in'}</button>
+          <button id="acct-signup" style="${btnCss};background:#1C1C1E;color:#A18BFF"${_acctBusy ? ' disabled' : ''}>Create account</button>
           <div style="color:var(--tertiary,#8E8E93);font-size:.75rem;margin-top:1rem;line-height:1.4">Your data stays on this device until you log in.</div>
         </div>
         ${_acctSafetyRowHtml()}`;

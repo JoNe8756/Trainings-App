@@ -940,7 +940,7 @@
       `<div style="display:flex;align-items:center;padding:.875rem 0;${i > 0 ? 'border-top:.5px solid #2C2C2E;' : ''}">
         <div style="flex:1;font-size:.9375rem;color:#fff">${bkLabel(b.bk)}</div>
         <div style="font-size:.8125rem;color:#8E8E93;margin-right:1rem">${b.avgReps} reps</div>
-        <div style="font-size:.9375rem;font-weight:${b.isOpt ? '700' : '400'};color:${b.isOpt ? '#007AFF' : '#8E8E93'}">${b.eff.toFixed(3)}<span style="font-size:.6875rem;font-weight:400;color:#8E8E93"> r/s</span></div>
+        <div style="font-size:.9375rem;font-weight:${b.isOpt ? '700' : '400'};color:${b.isOpt ? '#A18BFF' : '#8E8E93'}">${b.eff.toFixed(3)}<span style="font-size:.6875rem;font-weight:400;color:#8E8E93"> r/s</span></div>
       </div>`).join('');
 
     document.getElementById('rest-stats-body').innerHTML = `
@@ -990,14 +990,14 @@
         const x    = PAD.left + i * gap + (gap - barW) / 2;
         const barH = maxCount > 0 ? Math.max(4, (b.count / maxCount) * cH) : 4;
         const y    = PAD.top + cH - barH;
-        ctx.fillStyle = b.isOpt ? '#007AFF' : '#2C2C2E';
+        ctx.fillStyle = b.isOpt ? '#8B6CFF' : '#2C2C2E';
         const r = Math.min(5, barW / 2);
         ctx.beginPath();
         ctx.roundRect(x, y, barW, barH, [r, r, 0, 0]);
         ctx.fill();
 
         /* x label horizontal */
-        ctx.fillStyle = b.isOpt ? '#007AFF' : '#8E8E93';
+        ctx.fillStyle = b.isOpt ? '#A18BFF' : '#8E8E93';
         ctx.font = `${11}px -apple-system,sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillText(bkLabel(b.bk), x + barW / 2, PAD.top + cH + LBL_H - 5);
@@ -1839,7 +1839,7 @@
   function _layoutSetRow(row) {
     row.style.gridTemplateColumns = '32px 1fr 1fr 48px 44px 32px 32px';
     const badge = row.querySelector('.set-intensity-badge');
-    if (badge) { badge.style.textAlign = 'right'; badge.style.color = '#007AFF'; }
+    if (badge) { badge.style.textAlign = 'right'; badge.style.color = '#A18BFF'; }
     let imp = row.querySelector('.set-improve-col');
     if (!imp && badge) {
       imp = document.createElement('span');

@@ -282,7 +282,7 @@
       if (totalExReps > 0) footerParts.push(`${totalExReps} ${tb ? 'secs' : 'reps'}`);
       if (exIntTotal > 0)  footerParts.push(`⚡ ${fmtInt(exIntTotal)}`);
 
-      return `<div class="wd-ex-section workout-detail-exercise-card" data-exercise-name="${ex.name.replace(/"/g,'&quot;')}" style="cursor:pointer;-webkit-tap-highlight-color:rgba(0,122,255,0.15)">
+      return `<div class="wd-ex-section workout-detail-exercise-card" data-exercise-name="${ex.name.replace(/"/g,'&quot;')}" style="cursor:pointer;-webkit-tap-highlight-color:rgba(139,108,255,0.15)">
         <div class="wd-ex-name wd-ex-name-btn">${ex.name}<svg style="margin-left:.375rem;flex-shrink:0;vertical-align:middle" width="6" height="10" viewBox="0 0 6 10" fill="none" stroke="#8E8E93" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 5,5 1,9"/></svg></div>
         <div class="wd-sets-head">
           <span>#</span><span>kg</span><span>${repLabel}</span><span>⚡</span>
@@ -526,7 +526,7 @@ function _drawTrendChart(canvas, sessions, valFn, height, rangeKey, unitSuffix) 
   ctx.stroke(); ctx.setLineDash([]);
 
   /* data line (blue) */
-  ctx.beginPath(); ctx.strokeStyle='#007AFF'; ctx.lineWidth=2; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.strokeStyle='#8B6CFF'; ctx.lineWidth=2; ctx.lineJoin='round';
   for (var i=0;i<n;i++){i===0?ctx.moveTo(xOf(i),yOf(vals[i])):ctx.lineTo(xOf(i),yOf(vals[i]));}
   ctx.stroke();
 
@@ -539,7 +539,7 @@ function _drawTrendChart(canvas, sessions, valFn, height, rangeKey, unitSuffix) 
     ctx.beginPath();
     ctx.arc(xOf(dd),yOf(vals[dd]),4,0,Math.PI*2);
     ctx.fillStyle='#fff'; ctx.fill();
-    ctx.strokeStyle='#007AFF'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle='#8B6CFF'; ctx.lineWidth=2; ctx.stroke();
   }
   ctx.beginPath();
   ctx.arc(xOf(bestIdx),yOf(maxV),5,0,Math.PI*2);

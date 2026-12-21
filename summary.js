@@ -61,7 +61,7 @@
   }
 
   /* ── Summary tab: active journeys ───────────────────────── */
-  const _JOURNEY_COLORS = ['#BF5AF2', '#0A84FF', '#30D158', '#FF9F0A', '#FF375F', '#64D2FF'];
+  const _JOURNEY_COLORS = ['#2EC4B6', '#0A84FF', '#30D158', '#FF9F0A', '#FF375F', '#64D2FF'];
   /* Stable color from a hash of the journey id (not list position). */
   function getJourneyColor(journeyId) {
     const str = String(journeyId);
@@ -249,7 +249,7 @@
     const items = [];
 
     const _iconPR  = '🏆';
-    const _iconNew = '<span style="color:#007AFF;font-size:1.25rem;line-height:1">✦</span>';
+    const _iconNew = '<span style="color:#A18BFF;font-size:1.25rem;line-height:1">✦</span>';
     const _iconUp  = '<span style="color:#30D158;font-size:1.375rem;font-weight:700;line-height:1">↑</span>';
 
     // 1. New PRs — aggregate into one card

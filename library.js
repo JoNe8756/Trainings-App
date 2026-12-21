@@ -45,7 +45,7 @@
           <button onclick="_exDiffStep(-0.5)" style="width:44px;height:44px;background:#2C2C2E;border:none;border-radius:8px;color:#fff;font-size:24px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent">−</button>
           <button onclick="_exDiffStep(0.5)" style="width:44px;height:44px;background:#2C2C2E;border:none;border-radius:8px;color:#fff;font-size:24px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent">+</button>
         </div>
-        <button onclick="_exDiffSave(${qs(name)})" style="width:100%;background:#007AFF;color:#fff;border:none;border-radius:999px;padding:13px 0;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">Save</button>
+        <button onclick="_exDiffSave(${qs(name)})" style="width:100%;background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:13px 0;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">Save</button>
         <button onclick="_exDiffCancel()" style="width:100%;background:none;border:none;color:#8E8E93;font-family:inherit;font-size:14px;font-weight:600;padding:10px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent">Cancel</button>
       </div>
       ${(() => { const rec = _calcOptimalRestRec(name); return rec != null ? `<div class="detail-card" style="margin-bottom:.875rem"><button onclick="_restStatsOpen(${qs(name)})" style="width:100%;background:none;border:none;cursor:pointer;font-family:inherit;display:flex;justify-content:space-between;align-items:center;padding:.75rem 0;-webkit-tap-highlight-color:transparent"><span style="font-size:.875rem;color:#8E8E93">💤 Optimal Rest</span><div style="display:flex;align-items:center;gap:.375rem"><span style="font-size:.875rem;color:#fff;font-weight:600">${_fmtRestRec(rec)}</span><svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="#8E8E93" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 6,6 1,11"/></svg></div></button></div>` : ''; })()}
@@ -552,7 +552,7 @@
                 <span class="journey-pill">${_journeyDaysPerWeek(j)} days/wk</span>
               </div>
               <div style="font-size:11px;color:#8E8E93;text-align:right;margin-top:8px">${done}/${total} sessions</div>
-              <div style="height:4px;background:#2C2C2E;border-radius:999px;overflow:hidden"><div style="height:100%;width:${total ? (done / total * 100) : 0}%;background:#007AFF;border-radius:999px"></div></div>
+              <div style="height:4px;background:#2C2C2E;border-radius:999px;overflow:hidden"><div style="height:100%;width:${total ? (done / total * 100) : 0}%;background:#8B6CFF;border-radius:999px"></div></div>
               ${start ? `<div class="plan-card-last">Started: ${start}</div>` : ''}
             </div>
             <span class="journey-ai-pill">✦ AI</span>
@@ -569,13 +569,13 @@
       html += `<div class="journey-gen-card">
         <span class="journey-banner-spinner"></span>
         <span id="journey-gen-text" style="font-size:15px;color:#fff;flex:1">${_esc(_journeyGenWaitText || 'Journey generation in progress...')}</span>
-        <button onclick="_cancelJourneyGeneration()" style="background:none;border:none;color:#007AFF;font-size:15px;font-weight:600;cursor:pointer;padding:4px 0 4px 12px;-webkit-tap-highlight-color:transparent">Cancel</button>
+        <button onclick="_cancelJourneyGeneration()" style="background:none;border:none;color:#A18BFF;font-size:15px;font-weight:600;cursor:pointer;padding:4px 0 4px 12px;-webkit-tap-highlight-color:transparent">Cancel</button>
       </div>`;
     } else {
       if (_journeyGenState === 'error') {
         html += `<div onclick="_retryJourneyGeneration()" style="margin:0 var(--gutter) 10px;background:#1C1C1E;border-radius:12px;padding:16px;cursor:pointer;-webkit-tap-highlight-color:transparent">
           <div style="font-size:15px;color:#fff">❌ ${_esc(_journeyGenMsg || 'Generation failed')}</div>
-          <div style="font-size:13px;color:#007AFF;margin-top:4px">Tap to retry</div>
+          <div style="font-size:13px;color:#A18BFF;margin-top:4px">Tap to retry</div>
         </div>`;
       }
       const _tc = getTrainingCount();
@@ -584,7 +584,7 @@
           <div style="font-size:15px;color:#fff">${_journeyLockedMsg()}</div>
           <div style="font-size:13px;color:#8E8E93;margin-top:4px">Gemini builds your journey from your training history. Log a few more workouts first.</div>
           <div style="font-size:11px;color:#8E8E93;text-align:right;margin-top:12px;margin-bottom:4px">${_tc} / ${JOURNEY_MIN_TRAININGS} trainings</div>
-          <div style="height:4px;background:#2C2C2E;border-radius:999px;overflow:hidden"><div style="height:100%;width:${Math.min(100, _tc / JOURNEY_MIN_TRAININGS * 100)}%;background:#007AFF;border-radius:999px"></div></div>
+          <div style="height:4px;background:#2C2C2E;border-radius:999px;overflow:hidden"><div style="height:100%;width:${Math.min(100, _tc / JOURNEY_MIN_TRAININGS * 100)}%;background:#8B6CFF;border-radius:999px"></div></div>
         </div>`;
       } else {
       html += `<button class="btn-plan-create" onclick="_openJourneyCreator()">
@@ -641,7 +641,7 @@
             <div style="font-size:13px;color:#8E8E93;margin-top:2px">${_esc(next.s.day || ('Session ' + (next.si+1)))} · Week ${next.week}</div>
             <div style="font-size:13px;color:#8E8E93">${exCount} exercise${exCount!==1?'s':''}</div>
           </div>
-          <button onclick="_addJourneySessionToWorkout(${j.id},${next.wi},${next.si})" style="flex-shrink:0;background:#007AFF;color:#fff;border:none;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent">➕ Add</button>
+          <button onclick="_addJourneySessionToWorkout(${j.id},${next.wi},${next.si})" style="flex-shrink:0;background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent">➕ Add</button>
         </div>
       </div>`);
     });
@@ -921,7 +921,7 @@
       <div style="font-size:18px;font-weight:700;color:#fff">Heads up about your goal</div>
       ${_feasibilityCardHTML(f).replace('margin-top:12px;background:#1C1C1E;', 'margin-top:12px;background:#2C2C2E;')}
       <div style="font-size:13px;color:#8E8E93;margin-top:12px;line-height:1.4">Your journey was still created. You can keep it, or delete it and create a new one with different weeks, days or a smaller first goal.</div>
-      <button id="feas-ok" style="display:block;width:100%;margin-top:16px;background:#007AFF;color:#fff;border:none;border-radius:999px;padding:12px;font-size:16px;font-weight:600">OK</button>
+      <button id="feas-ok" style="display:block;width:100%;margin-top:16px;background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:12px;font-size:16px;font-weight:600">OK</button>
     </div>`;
     document.body.appendChild(ov);
     ov.querySelector('#feas-ok').addEventListener('click', () => ov.remove());
@@ -1037,7 +1037,7 @@
     if (!btn) return;
     const ok = !!(_journeyInputs.goal || '').trim() && _jWeeks() > 0 && _jDays() > 0 && _jDuration() > 0 && !!_journeyInputs.level;
     btn.disabled = !ok;
-    btn.style.background = ok ? '#007AFF' : '#3A3A3C';
+    btn.style.background = ok ? '#7B5CF0' : '#3A3A3C';
     btn.style.color = ok ? '#fff' : '#8E8E93';
     btn.style.cursor = ok ? 'pointer' : 'default';
     if (typeof jxUpdateExportBtn === 'function') jxUpdateExportBtn();
@@ -1047,7 +1047,7 @@
     const c = document.getElementById('jc-apikey-error');
     if (!c) return;
     c.innerHTML = `<div style="color:#FF453A;font-size:13px;margin-bottom:6px">A Gemini API key is required to generate journeys.</div>
-      <div style="color:#007AFF;font-size:14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent" onclick="_journeyGoToApiKeySettings()">Add API key in Settings →</div>`;
+      <div style="color:#A18BFF;font-size:14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent" onclick="_journeyGoToApiKeySettings()">Add API key in Settings →</div>`;
   }
 
   function _journeyGoToApiKeySettings() {
@@ -1547,7 +1547,7 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
           const tap = inProg ? `onclick="_closeJourneySession();_closeJourneyDetail();resumeWorkout()"` : locked ? '' : `onclick="_openJourneySession(${journey.id},${wi},${si})"`;
           let bottom = '';
           if (inProg) {
-            bottom = `<div style="display:flex;justify-content:flex-end;margin-top:8px"><span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,122,255,.18);color:#0A84FF;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px"><span style="width:8px;height:8px;border-radius:50%;background:#0A84FF;animation:journeyGenPulse 1.2s ease-in-out infinite"></span>In Progress</span></div>`;
+            bottom = `<div style="display:flex;justify-content:flex-end;margin-top:8px"><span style="display:inline-flex;align-items:center;gap:6px;background:rgba(139,108,255,.18);color:#A18BFF;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px"><span style="width:8px;height:8px;border-radius:50%;background:#8B6CFF;animation:journeyGenPulse 1.2s ease-in-out infinite"></span>In Progress</span></div>`;
           } else if (done && (journey.manualCompletions || {})[wi + '-' + si]) {
             const mc = journey.manualCompletions[wi + '-' + si];
             bottom = `<div style="font-size:12px;color:#34C759;margin-top:2px">✓ Done manually${doneDate ? ' · ' + doneDate : ''}</div>
@@ -1683,9 +1683,9 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
         <input type="date" id="mc-date" value="${today}" max="${today}" style="background:#2C2C2E;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:15px;color-scheme:dark">
       </div>
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#8E8E93;margin:20px 0 6px">Reason</div>
-      <div id="mc-reasons">${_MANUAL_REASONS.map((r, i) => `<div class="mc-row" data-i="${i}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:.5px solid #2C2C2E;color:#fff;font-size:15px;cursor:pointer"><span>${_esc(r)}</span><span class="mc-check" style="color:#007AFF;font-weight:700;visibility:hidden">✓</span></div>`).join('')}</div>
+      <div id="mc-reasons">${_MANUAL_REASONS.map((r, i) => `<div class="mc-row" data-i="${i}" style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:.5px solid #2C2C2E;color:#fff;font-size:15px;cursor:pointer"><span>${_esc(r)}</span><span class="mc-check" style="color:#A18BFF;font-weight:700;visibility:hidden">✓</span></div>`).join('')}</div>
       <input type="text" id="mc-other" maxlength="120" placeholder="Optional details" style="display:none;width:100%;box-sizing:border-box;margin-top:10px;background:#2C2C2E;color:#fff;border:none;border-radius:8px;padding:10px;font-size:15px">
-      <button id="mc-ok" disabled style="display:block;width:100%;margin-top:20px;background:#007AFF;color:#fff;border:none;border-radius:999px;padding:12px;font-size:16px;font-weight:600;opacity:.4">Mark as done</button>
+      <button id="mc-ok" disabled style="display:block;width:100%;margin-top:20px;background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:12px;font-size:16px;font-weight:600;opacity:.4">Mark as done</button>
       <button id="mc-cancel" style="display:block;width:100%;margin-top:8px;background:none;color:#8E8E93;border:none;padding:10px;font-size:15px">Cancel</button>
     </div>`;
     document.body.appendChild(ov);
@@ -1766,7 +1766,7 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
           <span style="font-size:13px;color:#8E8E93">${done} / ${total} sessions completed</span>
           <span style="font-size:13px;color:#fff;font-weight:600">${pct}%</span>
         </div>
-        <div style="height:8px;background:#2C2C2E;border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#007AFF"></div></div>
+        <div style="height:8px;background:#2C2C2E;border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#8B6CFF"></div></div>
       </div>
       ${_journeyReveal ? '' : `<div style="margin-top:12px"><span class="journey-lock-pill" onpointerdown="_jLPStart()" onpointerup="_jLPCancel()" onpointerleave="_jLPCancel()" onpointercancel="_jLPCancel()" oncontextmenu="return false">🔒 Hold to preview upcoming weeks</span></div>`}
       <div class="journey-sec-label">Weeks</div>
@@ -1796,7 +1796,7 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
     if (f) parts.push(`<div style="font-size:.9375rem;color:#fff;line-height:1.4">${_esc(f)}</div>`);
     if (session && session.isTest === true) parts.push(`<div style="font-size:.8125rem;color:#FF9F0A;margin-top:${f ? 6 : 0}px;line-height:1.4">Test session: give your best and record your max.</div>`);
     if (!parts.length) return '';
-    return `<div style="background:#1C1C1E;border-radius:12px;padding:12px 14px;margin:0 0 12px;border-left:3px solid #0A84FF">
+    return `<div style="background:#1C1C1E;border-radius:12px;padding:12px 14px;margin:0 0 12px;border-left:3px solid #8B6CFF">
       <div style="font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8E8E93;margin-bottom:4px">Focus of this training</div>${parts.join('')}</div>`;
   }
 
@@ -1813,7 +1813,7 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
       <div style="background:#1C1C1E;border-radius:12px;padding:16px;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">
           <span style="font-size:16px;font-weight:700;color:#fff">${_esc(ex.name)}</span>
-          <span style="font-size:14px;color:#007AFF;white-space:nowrap">${ex.sets || 3} × ${ex.reps != null ? ex.reps : '—'}</span>
+          <span style="font-size:14px;color:#A18BFF;white-space:nowrap">${ex.sets || 3} × ${ex.reps != null ? ex.reps : '—'}</span>
         </div>
         ${ex.notes ? `<div style="font-size:13px;font-style:italic;color:#8E8E93;margin-top:6px">${_esc(ex.notes)}</div>` : ''}
       </div>`).join('');

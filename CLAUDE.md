@@ -67,11 +67,17 @@ See ARCHITECTURE.md for full detail. Summary:
 Backlog and status: see BACKLOG.md. Do not start any backlog item unless I name it. Move items between sections only when I confirm that I tested them.
 
 ## Design Language
-Apple Health-inspired dark mode. iOS blue (#007AFF) accents.
+Ironleaf brand, always dark mode (no light mode). Accent is electric
+violet #8B6CFF (token --blue keeps its old name; deeper #7B5CF0 via
+--accent-fill for fills with small white text, lighter #A18BFF via
+--accent-text for small text). Green (#30D158) is only for success
+states. Background #0A0A0A.
 Card-based layout: background #1C1C1E, border-radius 12px.
-Section headers: 11px uppercase, #8E8E93, letter-spacing. Sticky
-bottom nav with sliding pill highlight (shared .segment-pill
-pattern used across all segmented controls in the app).
+Section headers: 11px uppercase, #8E8E93, letter-spacing. Bottom nav:
+full-width pill with four tabs, a raised round centre button (Start,
+turns into Resume while a workout runs) and a short violet line on the
+top edge as the active-tab highlight. The .segment-pill pattern is used
+across all segmented controls in the app.
 
 ## Data Keys (localStorage)
 workouts, plans, exLib, customExMeta, trainingJourneys, xpData,

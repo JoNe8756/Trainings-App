@@ -673,7 +673,7 @@
     const labelColor = dark ? 'rgba(160,160,168,0.85)' : 'rgba(60,60,67,0.50)';
     const gridColor  = dark ? 'rgba(255,255,255,0.10)' : 'rgba(60,60,67,0.08)';
     const dotFill    = dark ? '#242426' : '#FFFFFF';
-    const blue       = dark ? '#0A84FF' : '#007AFF';
+    const blue       = dark ? '#8B6CFF' : '#8B6CFF';
     const gold       = '#FFD700';
 
     /* grid */
@@ -1616,7 +1616,7 @@
     const yOf = v => PAD.top + (1 - (v - yMin) / (yMax - yMin)) * cH;
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-    const color      = dark ? '#0A84FF' : '#007AFF';
+    const color      = dark ? '#8B6CFF' : '#8B6CFF';
     const labelColor = dark ? 'rgba(160,160,168,0.85)' : 'rgba(60,60,67,0.50)';
     const gridColor  = dark ? 'rgba(255,255,255,0.10)' : 'rgba(60,60,67,0.08)';
     const dotFill    = dark ? '#242426' : '#FFFFFF';
@@ -1756,7 +1756,7 @@
     const PAD   = { top: 10, right: 20, bottom: 34, left: CHART_PAD_LEFT };
     const cW    = W - PAD.left - PAD.right;
     const cH    = H - PAD.top  - PAD.bottom;
-    const color = dark ? '#0A84FF' : '#007AFF';
+    const color = dark ? '#8B6CFF' : '#8B6CFF';
 
     const yTicks  = niceYTicks(0, Math.max(...intensities, 1), 3);
     const yMin    = yTicks[0];

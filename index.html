@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0A0A0A" />
   <title>Workout Logger</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -11,9 +12,20 @@
 
 <!-- ═══════════════ SPLASH SCREEN ═══════════════ -->
 <div id="splash">
+  <!-- === SPLASH BRANDING (Ironleaf) === -->
   <div class="splash-content">
-    <div class="splash-icon">🏋️</div>
-    <div class="splash-app-name">Workout Logger</div>
+    <svg class="splash-logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="splashLeafGrad" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stop-color="#6B4FE0"/>
+          <stop offset="1" stop-color="#8B6CFF"/>
+        </linearGradient>
+      </defs>
+      <path class="splash-leaf-fill" d="M10 54C9 26 28 8 56 8C56 36 40 56 10 54Z" fill="url(#splashLeafGrad)"/>
+      <path class="splash-leaf-line" pathLength="1" d="M10 54C9 26 28 8 56 8C56 36 40 56 10 54Z" fill="none" stroke="#8B6CFF" stroke-width="2" stroke-linejoin="round"/>
+      <path class="splash-leaf-vein" pathLength="1" d="M12 52L42 22" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <div class="splash-app-name"><span class="splash-w1">Iron</span><span class="splash-w2">leaf</span></div>
     <div class="splash-tagline">Track every rep, own every session</div>
   </div>
 </div>
@@ -48,6 +60,15 @@
   <div class="scroll-area">
     <div class="nav-bar">
       <div>
+        <!-- === HEADER BRAND (Ironleaf) === -->
+        <div class="brand-mark" aria-label="Ironleaf">
+          <svg class="brand-mark-logo" viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="brandLeafGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6B4FE0"/><stop offset="1" stop-color="#8B6CFF"/></linearGradient></defs>
+            <path d="M10 54C9 26 28 8 56 8C56 36 40 56 10 54Z" fill="url(#brandLeafGrad)"/>
+            <path d="M12 52L42 22" fill="none" stroke="#0A0A0A" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-mark-text">Iron<span class="brand-mark-leaf">leaf</span></span>
+        </div>
         <div id="home-greeting">Good morning 👋</div>
         <div class="nav-bar-title">Summary</div>
       </div>
@@ -466,7 +487,7 @@
           <span id="gp-freq-progress-target" style="font-size:.9375rem;color:var(--tertiary);font-weight:400"> / 4 this week</span>
         </div>
         <div style="height:6px;background:rgba(128,128,128,.18);border-radius:3px;overflow:hidden;margin-bottom:.625rem">
-          <div id="gp-freq-bar-fill" style="height:100%;width:0%;background:#007AFF;border-radius:3px;transition:width .4s ease,background .3s ease"></div>
+          <div id="gp-freq-bar-fill" style="height:100%;width:0%;background:#8B6CFF;border-radius:3px;transition:width .4s ease,background .3s ease"></div>
         </div>
         <div id="gp-freq-msg" style="font-size:.8125rem;color:var(--tertiary)"></div>
       </div>
@@ -485,7 +506,7 @@
         <div class="settings-row" style="padding:.625rem var(--gutter)">
           <div class="settings-row-label">Period</div>
           <div style="display:flex;background:var(--fill);border-radius:.625rem;padding:.125rem;position:relative;margin-left:auto;overflow:hidden">
-            <div id="freq-period-pill" style="position:absolute;top:.125rem;left:.125rem;height:calc(100% - .25rem);background:#007AFF;border-radius:.5rem;transition:transform 200ms ease-in-out,width 200ms ease-in-out;pointer-events:none"></div>
+            <div id="freq-period-pill" style="position:absolute;top:.125rem;left:.125rem;height:calc(100% - .25rem);background:#7B5CF0;border-radius:.5rem;transition:transform 200ms ease-in-out,width 200ms ease-in-out;pointer-events:none"></div>
             <button class="freq-seg-btn active" id="gp-freq-period-week" onclick="_gpSelectFreqPeriod('week',true)">Week</button>
             <button class="freq-seg-btn" id="gp-freq-period-month" onclick="_gpSelectFreqPeriod('month',true)">Month</button>
           </div>
@@ -526,7 +547,7 @@
           <span id="gp-vol-progress-target" style="font-size:.9375rem;color:var(--tertiary);font-weight:400"> / 2,000 ⚡ this week</span>
         </div>
         <div style="height:6px;background:rgba(128,128,128,.18);border-radius:3px;overflow:hidden;margin-bottom:.625rem">
-          <div id="gp-vol-bar-fill" style="height:100%;width:0%;background:#007AFF;border-radius:3px;transition:width .4s ease,background .3s ease"></div>
+          <div id="gp-vol-bar-fill" style="height:100%;width:0%;background:#8B6CFF;border-radius:3px;transition:width .4s ease,background .3s ease"></div>
         </div>
         <div id="gp-vol-msg" style="font-size:.8125rem;color:var(--tertiary)"></div>
       </div>
@@ -573,7 +594,7 @@
       <div class="settings-section-header">Goals</div>
       <div id="gp-ex-list" style="padding:0 var(--gutter)"></div>
       <div style="padding:.5rem var(--gutter) .25rem">
-        <button onclick="_gpAddExGoal()" style="background:none;border:none;color:#007AFF;font-size:.9375rem;font-weight:600;font-family:inherit;cursor:pointer;padding:.5rem 0;width:100%;text-align:left">+ Add Exercise Goal</button>
+        <button onclick="_gpAddExGoal()" style="background:none;border:none;color:#8B6CFF;font-size:.9375rem;font-weight:600;font-family:inherit;cursor:pointer;padding:.5rem 0;width:100%;text-align:left">+ Add Exercise Goal</button>
       </div>
       <div style="padding:0 var(--gutter) .5rem;font-size:.75rem;color:var(--tertiary);line-height:1.5">Milestone goals never reset. Based on your best single set ever.</div>
     </div>
@@ -650,7 +671,7 @@
       Tap a field to edit. Changes save automatically when you tap Save.
     </div>
     <div style="padding:.75rem var(--gutter) 0;display:flex;gap:.5rem">
-      <button onclick="wuGenEditSave()" style="flex:2;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-btn);font-size:.9375rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Save Routine</button>
+      <button onclick="wuGenEditSave()" style="flex:2;background:#7B5CF0;color:var(--on-accent);border:none;border-radius:var(--radius-btn);font-size:.9375rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Save Routine</button>
       <button onclick="wuGenEditReset()" style="flex:1;background:none;border:1.5px solid var(--red);color:var(--red);border-radius:var(--radius-btn);font-size:.875rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Reset</button>
     </div>
     <div style="height:1rem"></div>
@@ -691,7 +712,7 @@
       Tap a field to edit. Changes save automatically. Saving a new routine resets your average time history.
     </div>
     <div style="padding:.75rem var(--gutter) 0;display:flex;gap:.5rem">
-      <button onclick="wuEditSave()" style="flex:2;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-btn);font-size:.9375rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Save Routine</button>
+      <button onclick="wuEditSave()" style="flex:2;background:#7B5CF0;color:var(--on-accent);border:none;border-radius:var(--radius-btn);font-size:.9375rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Save Routine</button>
       <button onclick="wuEditReset()" style="flex:1;background:none;border:1.5px solid var(--red);color:var(--red);border-radius:var(--radius-btn);font-size:.875rem;font-weight:600;padding:.875rem;cursor:pointer;font-family:inherit">Reset</button>
     </div>
     <div style="height:1rem"></div>
@@ -831,7 +852,7 @@
           placeholder="Paste your Gemini API key"
           style="width:100%;box-sizing:border-box;background:#1C1C1E;border:none;border-radius:10px;padding:12px;color:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.875rem;outline:none" />
         <div style="display:flex;align-items:center;gap:.625rem;margin-top:.625rem">
-          <button onclick="_saveGeminiKey()" style="background:#007AFF;color:#fff;border:none;border-radius:999px;padding:.5rem 1.125rem;font-family:inherit;font-size:.875rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent">Save</button>
+          <button onclick="_saveGeminiKey()" style="background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:.5rem 1.125rem;font-family:inherit;font-size:.875rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent">Save</button>
           <button onclick="_clearGeminiKey()" style="background:var(--red);color:#fff;border:none;border-radius:999px;padding:.5rem 1.125rem;font-family:inherit;font-size:.875rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent">Clear</button>
           <span id="gemini-key-saved" style="display:none;color:var(--green);font-size:.8125rem;font-weight:600">✓ Saved</span>
         </div>
@@ -884,7 +905,7 @@
       <div id="pw-message" style="margin-top:1.5rem;font-size:.9375rem;font-style:italic;color:#8E8E93;text-align:center;line-height:1.55;padding:0 .5rem;"></div>
     </div>
     <div style="display:flex;justify-content:center;padding:.875rem 0 calc(.875rem + env(safe-area-inset-bottom,0px));flex-shrink:0;position:sticky;bottom:0;background:#000;">
-      <button onclick="_closePostWorkout()" style="width:80%;height:52px;background:#007AFF;color:#fff;border:none;border-radius:999px;font-size:1.0625rem;font-weight:600;font-family:inherit;cursor:pointer;letter-spacing:-.2px;padding-bottom:env(safe-area-inset-bottom,0px);">Done</button>
+      <button onclick="_closePostWorkout()" style="width:80%;height:52px;background:#7B5CF0;color:#fff;border:none;border-radius:999px;font-size:1.0625rem;font-weight:600;font-family:inherit;cursor:pointer;letter-spacing:-.2px;padding-bottom:env(safe-area-inset-bottom,0px);">Done</button>
     </div>
   </div>
 </div>
@@ -893,8 +914,13 @@
 <div id="home-action-bar" style="display:none!important"></div>
 
 <!-- Floating action button -->
+<!-- === BOTTOM NAV: raised centre button (Start / Resume) === -->
 <div id="home-fab-wrap">
-  <button id="home-fab" onclick="startWorkout()" aria-label="Start Workout">+</button>
+  <button id="home-fab" onclick="startWorkout()" aria-label="Start or resume workout">
+    <span class="fab-ring" aria-hidden="true"></span>
+    <svg class="fab-ic fab-ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <svg class="fab-ic fab-ic-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+  </button>
 </div>
 
 <div class="tab-bar">
@@ -915,6 +941,7 @@
     </svg>
     Progress
   </button>
+  <div class="tab-spacer" onclick="startWorkout()" aria-hidden="true"><span class="tab-spacer-lbl tab-spacer-start">Start</span><span class="tab-spacer-lbl tab-spacer-resume">Resume</span></div>
   <button class="tab-btn" id="tab-history" onclick="showTab('history')">
     <svg viewBox="0 0 25 25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12.5" cy="12.5" r="9"/>
@@ -1034,8 +1061,14 @@
   function setExLib(lib) { localStorage.setItem('exLib', JSON.stringify(lib)); }
 
   /* ── Dark mode detection (for canvas) ───────────────────── */
-  const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
-  const isDark = () => darkMQ.matches;
+  /* === ALWAYS DARK === the app is dark only (Ironleaf brand) */
+  const darkMQ = { matches: true, addEventListener() {} };
+  const isDark = () => true;
+
+  /* === BOTTOM NAV: pill position. The centre button takes a 76px gap after the 2nd tab, so tabs 3 and 4 shift by it === */
+  function _navPillX(idx) {
+    return 'translateX(calc(100% * ' + idx + (idx >= 2 ? ' + 76px' : '') + '))';
+  }
 
   /* ── Tab navigation ─────────────────────────────────────── */
   function showTab(tab) {
@@ -1065,7 +1098,7 @@
     const tabBarEl = document.querySelector('.tab-bar');
     const _navIdx = { home: 0, progress: 1, history: 2, exercises: 3 };
     if (navPill && _navIdx[tab] !== undefined) {
-      navPill.style.transform = 'translateX(calc(100% * ' + _navIdx[tab] + '))';
+      navPill.style.transform = _navPillX(_navIdx[tab]);
       if (tabBarEl) {
         tabBarEl.classList.add('is-moving');
         setTimeout(() => tabBarEl.classList.remove('is-moving'), 450);
@@ -2160,20 +2193,22 @@
     const _navIdx = { home: 0, progress: 1, history: 2, exercises: 3 };
     const activeBtn = document.querySelector('.tab-btn.active');
     const tab = activeBtn ? activeBtn.id.replace('tab-', '') : 'home';
-    navPill.style.transform = 'translateX(calc(100% * ' + (_navIdx[tab] || 0) + '))';
+    navPill.style.transform = _navPillX(_navIdx[tab] || 0);
   })();
 
-  /* ── Splash ─────────────────────────────────────────────── */
+  /* === SPLASH BRANDING (Ironleaf): logo plays, then the splash fades out while the app behind turns from blurred to sharp === */
   (function initSplash() {
     const splash = document.getElementById('splash');
     if (!splash) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
-      splash.classList.add('fade-out');
+      splash.classList.add(reduce ? 'fade-out' : 'exit');
+      if (!reduce) { document.body.classList.add('splash-reveal'); setTimeout(() => document.body.classList.remove('splash-reveal'), 1100); }
       setTimeout(() => {
         splash.remove();
         _onbMaybeShow();
-      }, 480);
-    }, 1800);
+      }, 700);
+    }, reduce ? 900 : 1400);
   })();
 
   /* ── Onboarding prompt ─────────────────────────────────── */
@@ -2399,7 +2434,7 @@
     <div class="jsk-step"><span class="jsk-step-num">2.</span><span class="jsk-step-text">Sign in with your Google account</span></div>
     <div class="jsk-step"><span class="jsk-step-num">3.</span><span class="jsk-step-text">Click 'Get API key' → 'Create API key'</span></div>
     <div class="jsk-step"><span class="jsk-step-num">4.</span><span class="jsk-step-text">Copy the key and paste it in Settings</span></div>
-    <button id="jsk-open-settings" onclick="_apiKeyGuideToSettings()" style="width:100%;background:#007AFF;color:#fff;border:none;border-radius:999px;padding:14px 0;margin-top:12px;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">Open Settings →</button>
+    <button id="jsk-open-settings" onclick="_apiKeyGuideToSettings()" style="width:100%;background:#7B5CF0;color:#fff;border:none;border-radius:999px;padding:14px 0;margin-top:12px;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent">Open Settings →</button>
     <button onclick="_closeApiKeyGuide()" style="width:100%;background:none;border:none;color:#8E8E93;font-family:inherit;font-size:15px;font-weight:600;padding:12px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent">Cancel</button>
   </div>
 </div>

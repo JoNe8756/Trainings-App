@@ -1,9 +1,8 @@
-# Trainings App backlog (status as of 15 Nov 2026)
+# Trainings App backlog (status as of 21 Dec 2026)
 
 Rules for this file: Claude Code does not start items on its own. Items move between sections only when Joel confirms he tested them. One task per request, bug fixes and features never mixed.
 
 ## A. VERIFY FIRST (built or written, result not confirmed)
-30. Music while the app speaks: two audio-mode attempts (ambient, transient) stopped the music on iPhone and it did not come back. Third attempt (ambient set once for the whole warm-up, no per-cue audio changes) pushed 15 Nov 2026, Joel tests it in the next training. If it fails, fallback: a 'Spoken cues' on/off switch in Settings (workouts.js, _warmupSpeak). Item 47 (music does not start again after the app speaks) is the same problem.
 17. Plan archive and journey archive: deleting a plan or a journey moves it to an archive (row at the bottom of the Plans and Journeys lists) where it can be restored or deleted for good. New keys plansArchive and journeysArchive, mapped in EXPORT_CATEGORIES (library.js, settings.js). Built and pushed 18 Nov 2026. Joel to test.
 51. Coach's assessment: the AI (Gemini generation and the export guide / import) says whether the goal is reachable with the chosen weeks, days, duration and level; shown as a card in the journey and as a heads-up after creation. Stored in journey.feasibility (library.js, journey-exchange.js). Built and pushed 18 Nov 2026. Joel to test.
 6. Mac copy on localhost:8000 is old. When syncing it, log in with the private account and choose "Cloud" for all categories (the phone chose "This device"). Tell Joel first before doing this.
@@ -12,6 +11,13 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 (none)
 
 ## C. NEXT FEATURES (in this order; prioritised 18 Nov 2026: bugs first, then what Joel feels in every workout, then quick wins, then engagement, then bigger features, last what is blocked)
+Bugs and fixes from Joel's notes (added 21 Dec 2026, not yet prioritised; bugs go before features):
+- 52. Bug: no new set can be added while the break timer is running and more than 3 sets are already recorded. The page also seems not scrollable the first time.
+- 53. Bug: the top part of the workout screen does not look good during a training, and the Swap button is not fixed in place (visible on the exercise card, e.g. Muscle-ups with the journey focus line and Swap chip). Screenshot in Joel's notes: the Muscle-ups card shows the exercise name at the top with an info icon and a close (x) icon, then the journey focus line in italics ("12-week bar muscle-up capacity (10 to 13 unbroken) with muscle growth"), then a small blue "Swap" chip on its own row, then "Optimal rest: ~1m 45s", then the table header SET / KG / REPS / lightning icon, then set 1 highlighted (reps 6, energy score 48, green tick, grey x) and the greyed-out sets 2 and 3 below. The top block looks crowded: the title row, focus line, Swap chip and rest line are stacked loosely, and the Swap chip floats instead of being fixed in a clear place.
+- 54. Additional weight counts too much towards the energy score (intensity calculation; run data-tester after the change).
+- 55. When an exercise of a journey is swapped or adjusted, its planned reps should adjust too.
+
+Ordered list:
 1. 11. Week preview (what is coming this week)
 2. 9. Weekly challenge (bonus session for extra XP)
 3. 10. Journey completion certificate (special screen when all sessions are done)
@@ -24,6 +30,16 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 10. 14. Weekly adaptive reassessment (Gemini). Blocked, same reason.
 11. 15. Adaptive difficulty (goes with 13 and 14). Blocked, same reason.
 
+New features from Joel's notes (added 21 Dec 2026, not yet prioritised; Joel decides the order):
+- 56. Journey creator, goal-only option: Joel gives only the goal and the trainings per week, and the app builds a journey with a realistic duration to reach the goal. It should behave like a realistic personal trainer based on the user's current state. (Related to 51 coach's assessment and 36.)
+- 57. Search for an exercise in the History tab.
+- 58. PR calculation should include weight, not only reps (calculation change; run data-tester).
+- 59. Show counters somewhere: how many of my own trainings, journey trainings and journeys I have done.
+- 60. Exercises where each side is trained alone: logging allows reps for the left and the right side separately, and the app takes this into account when counting reps. (Merges two notes. Touches stored set data, so tell Joel first before changing keys or export.)
+- 62. Rest break statistics per exercise: collect the break durations from after the first exercise until the break before the last one, to identify how much rest is best for each exercise.
+- 64. An exercise added before or after a journey training in the same session (not part of the journey training) shows the kg and reps/seconds of the last time it was trained by default, so Joel sees whether he beat his last time.
+- 65. Show the progress of the journey training while training (inside the workout screen).
+
 ## D. MAINTENANCE AND IDEAS
 19. Cache busting: add a version number to the script and style links in index.html so phones fetch fresh files after each push (the home screen app kept old files for a long time after the sync release).
 20. Forgot password and change password in Account & Sync (there is no password reset today).
@@ -34,6 +50,10 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 25. Colleague onboarding: sign-ups are switched off in Supabase. To add a user, open sign-ups briefly, he creates his own account in the app, then close sign-ups again. He needs his own Gemini key.
 39. Week plan together with journey trainings.
 43. Create a training plan from a template made in another AI, and upload it.
+66. Rename the app to Ironleaf everywhere: browser tab title, About row in Settings ("Workout Logger"), home-screen icon name and any manifest. The splash and Summary header already say Ironleaf.
+67. Restyle follow-ups: delete the unused light-mode colours in styles.css; rename the --blue token to --accent (it now holds violet); tidy outdated comments and inline display:none for the + button in workouts.js (about line 150) and index.html; make library.js set nav-hidden while the plan editor is open (needs Joel's OK for workouts.js and library.js).
+68. Chart series palette (SET_COLORS in index.html), journey colours (summary.js) and the XP source colour (xp.js) still contain blue. Decide whether to change them.
+69. Small white text on violet fills uses a deeper violet (#7B5CF0) and small violet text a lighter one (#A18BFF); check once on the phone that all screens look consistent.
 
 ## E. DEPRIORITIZED
 26. Native iOS app (React Native conversion roughly 4-6 weeks; lock screen widgets and push need native)
@@ -68,6 +88,9 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 - Journey trainings show their focus (week focus, plus a test-session line) in the quick-start preview sheet and on the session screen (item 44, tested by Joel 18 Nov 2026)
 - Plant nature notes (item 45, tested by Joel 18 Nov 2026): tooltip per chapter (tree-specific for chapters 1-8, forest for 9-20) and per level (100 notes, matched to the story lines); story chapters and levels fold open and closed, only the current one starts open
 - Swap an exercise in a journey training (item 38, 18 Nov 2026): only similar alternatives (same category, same reps/seconds type, within one difficulty level), only before a set is logged, journey keeps counting against the planned exercise; the exercise name on journey cards is read-only
+- Music while the app speaks (items 30 and 47, confirmed by Joel 21 Dec 2026 after his last training): the third attempt (ambient audio mode set once for the whole warm-up, no per-cue audio changes) works on iPhone. Joel's words: "somehow working", so if the music stops again in some situation, reopen as a new item with the exact situation. The fallback (a 'Spoken cues' on/off switch in Settings) was not needed.
+- Ironleaf rebrand (tested by Joel 21 Dec 2026): new name and leaf logo; startup animation (item 63) where the logo and background fade and the Summary turns from blurred to sharp; the whole app always dark with violet accents (#8B6CFF; deeper #7B5CF0 for fills with small white text, lighter #A18BFF for small text) and green kept only for success; small Ironleaf wordmark in the Summary header
+- Bottom navigation redesign (item 61, tested by Joel 21 Dec 2026): five slots with a raised round + button in the middle ("Start"), which becomes a pulsing "Resume" button while a training runs; the active tab is violet with a short line sliding along the top edge of the bar instead of a bubble; the resume banner, rest timer card and toasts sit above the button
 - Descoped by Joel, do not re-suggest: milestone messages (16), post-workout feedback prompt (18), time since last training (42), badge-earned hint (41, already covered by the post-workout summary)
 - Verified by Joel (15 Nov 2026): weekly goal XP check, bottom nav 6px shift, hold exercises showing seconds instead of reps, sync decision sheet inside the app container, Gemini 5xx retry and model fallback
 
