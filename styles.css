@@ -5743,3 +5743,9 @@ body.has-resume-banner #home-screen .scroll-area { padding-bottom: calc(env(safe
 .tab-bar.is-moving #nav-pill { scale: none; }
 /* active tab must stand out without the bubble: lighter violet (same as the "Resume" label) and a heavier label */
 .tab-btn.active { color: #A18BFF; font-weight: 600; }
+
+/* === BOTTOM NAV: centre button layer ===
+   The button sits just above the tab bar (z-index 100) but below every popup, sheet and Settings screen
+   (workout sheet 200, wizard overlays 300, Settings panels 800/810, warm-up 850, journey overlays 99999+),
+   so those always cover it like they cover the bar. It was 1001 and showed on top of them. */
+#home-fab-wrap { z-index: 101; }
