@@ -140,7 +140,7 @@
   }
 
   // === DATA AGGREGATION ===
-  function _aggregateChart(dates, values, rangeKey) {
+  function _aggregateChart(dates, values, rangeKey, how) {   /* how: 'sum' (default) or 'max' (best value in the bucket) */
     const mode  = _bucketModeFor(rangeKey);
     const fmtDay = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
     const fmtMon = t => new Date(t).toLocaleDateString('en-US', { month:'short' });
@@ -166,7 +166,7 @@
       }
       let b = map.get(startT);
       if (!b) { b = { start: startT, mid: midT, sum: 0 }; map.set(startT, b); }
-      b.sum += values[i];
+      b.sum = (how === 'max') ? Math.max(b.sum, values[i]) : b.sum + values[i];
     }
     const arr = [...map.values()].sort((a, b) => a.start - b.start);
     return {
@@ -314,7 +314,7 @@
         </div>
       </div>
       <div class="chart-wrap" id="wrap-${escapedName}" style="cursor:pointer"></div>
-      ${hintDismissed ? '' : `<div class="chart-tap-hint" id="hint-${escapedName}">Tap graph to switch view</div>`}`;
+      ${hintDismissed ? '' : `<div class="chart-tap-hint" id="hint-${escapedName}">Tap graph to switch between Strength and ⚡ Intensity</div>`}`;
 
     card._chartData = { name, sessions, maxSets };
 
@@ -370,14 +370,14 @@
 
     const thisInt = Math.round(thisWeekWorkouts.reduce((s, w) =>
       s + (w.exercises || []).reduce((a, ex) =>
-        a + calcSessionIntensity(ex.name, ex.sets || []), 0), 0));
+        a + calcSessionIntensity(ex.name, ex.sets || [], w.date), 0), 0));
 
     const lastInt = Math.round(workouts.filter(w => {
       const t = new Date(w.date).getTime();
       return !isNaN(t) && t >= lastMonMs && t <= lastSunMs;
     }).reduce((s, w) =>
       s + (w.exercises || []).reduce((a, ex) =>
-        a + calcSessionIntensity(ex.name, ex.sets || []), 0), 0));
+        a + calcSessionIntensity(ex.name, ex.sets || [], w.date), 0), 0));
 
     /* Categories trained this week */
     const lib = getExLib();
@@ -401,7 +401,7 @@
       const d = new Date(w.date);
       const idx = ((d.getDay() + 6) % 7); // Mon=0
       const int = (w.exercises || []).reduce((a, ex) =>
-        a + calcSessionIntensity(ex.name, ex.sets || []), 0);
+        a + calcSessionIntensity(ex.name, ex.sets || [], w.date), 0);
       dayInt[idx] += int;
     });
     const maxDay = Math.max(...dayInt, 1);
@@ -457,21 +457,48 @@
   }
 
   // === PROGRESS TAB ===
+  // === PROGRESS EXERCISE SEARCH (item 57) ===
+  /* Filters the exercise charts by name. All matching folders open; folding
+     while searching is not saved. The search text itself is not stored. */
+  let _progSearchTid = null;
+  let _progFromSearch = false;   /* typing re-renders only the charts, not the week summary / range bar */
+  function _progSearchTerm() {
+    const inp = document.getElementById('prog-search');
+    if (inp && !inp.dataset.wired) {
+      inp.dataset.wired = '1';
+      inp.addEventListener('input', () => {
+        clearTimeout(_progSearchTid);
+        _progSearchTid = setTimeout(() => { _progFromSearch = true; try { renderProgress(); } finally { _progFromSearch = false; } }, 180);
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });   /* Search key closes the keyboard */
+    }
+    return ((inp && inp.value) || '').trim().toLowerCase();
+  }
+
   function renderProgress() {
     const container = document.getElementById('progress-charts');
     const data      = buildExerciseData();
-    const names     = Object.keys(data);
+    const q         = _progSearchTerm();
+    const allNames  = Object.keys(data);
+    const names     = q ? allNames.filter(n => n.toLowerCase().includes(q)) : allNames;
+    const searchWrap = document.getElementById('prog-search-wrap');
+    if (searchWrap) searchWrap.style.display = allNames.length ? '' : 'none';
 
-    if (!names.length) {
+    if (!allNames.length) {
       container.innerHTML = emptyState('📈', 'No Data Yet', 'Complete more workouts to see your progress.');
+      return;
+    }
+    if (!names.length) {
+      container.innerHTML = '<div class="prog-search-empty"></div>';
+      container.firstElementChild.textContent = 'No exercise matches "' + document.getElementById('prog-search').value.trim() + '"';
+      if (!_progFromSearch) { renderWeekSummary(); _renderProgressRangeSeg(); }
       return;
     }
 
     container.innerHTML = '';
     _progCatPending = new Map();
     _progressMode   = 'reps';
-    renderWeekSummary();
-    _renderProgressRangeSeg();
+    if (!_progFromSearch) { renderWeekSummary(); _renderProgressRangeSeg(); }
 
     /* Build exercise→category reverse map from the library */
     const lib = getExLib();
@@ -513,15 +540,15 @@
       savedCollapsed ? (savedCollapsed[cat] !== undefined ? savedCollapsed[cat] : true)
                      : cat !== mostRecentCat;
 
-    /* Strength Warmup folder at top */
-    _renderWarmupProgressFolder(container);
+    /* Strength Warmup folder at top (hidden while searching) */
+    if (!q) _renderWarmupProgressFolder(container);
 
     /* Render one folder per category that has data */
     [...EX_CATS, 'Other'].forEach(cat => {
       const group = catGroups[cat];
       if (!group || !group.length) return;
 
-      const isCollapsed = getCollapsed(cat);
+      const isCollapsed = q ? false : getCollapsed(cat);   /* searching: show every match */
 
       const folder = document.createElement('div');
       folder.className = 'prog-cat-folder';
@@ -584,11 +611,11 @@
     const chevron = folder.querySelector('.prog-cat-chevron');
     if (chevron) chevron.classList.toggle('open', expanding);
 
-    /* Persist */
+    /* Persist (not while searching: folders are forced open then) */
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('progCatCollapsed') || '{}'); } catch(e) {}
     saved[cat] = !expanding;
-    localStorage.setItem('progCatCollapsed', JSON.stringify(saved));
+    if (!_progSearchTerm()) localStorage.setItem('progCatCollapsed', JSON.stringify(saved));
 
     if (expanding) {
       body.style.display = '';
@@ -630,6 +657,40 @@
     }
   }
 
+  // === STRENGTH LINE (per exercise) ===
+  /* Your overall level in an exercise per training (not just the record): the average of the 3 strongest sets
+     that day, shown in a unit that is easy to read:
+       • gym exercises with kg   → estimated max in kg (Epley)
+       • bodyweight exercises    → reps you could do at bodyweight (added kg converted into reps)
+       • holds                   → seconds you could hold at bodyweight
+     Rises when you get stronger, even if you never set a new record. */
+  function _strengthUnit(name, sessions) {
+    const meta = getExMeta(name);
+    if (isTimeBased(name)) return 's';
+    if (meta.type === 'w' && sessions.some(s => s.sets.some(st => (parseFloat(st.kg) || 0) > 0))) return 'kg';
+    return 'reps';
+  }
+  function _sessionStrength(name, sets, unit) {
+    const bw = Math.max(getUserBW() || 0, 1);
+    const use = unit === 'kg' ? sets.filter(st => (parseFloat(st.kg) || 0) > 0) : sets;
+    const perfs = use.map(st => calcSetPerformance(name, st.reps, unit === 'kg' ? st.kg : (getExMeta(name).type === 'w' ? 0 : st.kg)))
+      .filter(p => p > 0).sort((a, b) => b - a).slice(0, 3);
+    if (unit === 's' && !getExMeta(name).tb) {   /* holds only flagged on the logged sets: plain seconds */
+      const secs = sets.map(st => parseFloat(st.reps) || 0).filter(v => v > 0).sort((a, b) => b - a).slice(0, 3);
+      return secs.length ? secs.reduce((s, v) => s + v, 0) / secs.length : 0;
+    }
+    if (!perfs.length) return 0;
+    const avg = perfs.reduce((s, p) => s + p, 0) / perfs.length;
+    if (unit === 'kg') return avg;
+    if (unit === 's') return avg / bw;
+    return getExMeta(name).type === 'w' ? avg : Math.max(0, 30 * (avg / bw - 1));
+  }
+  function _fmtStrength(v, unit) {
+    if (unit === 'kg') return Math.round(v) + ' kg';
+    if (unit === 's')  return Math.round(v) + 's';
+    return (Math.round(v * 10) / 10) + ' reps';
+  }
+
   // === CHART DRAWING ===
   function drawBestSetChart(name, sessions) {
     const wrap = document.getElementById('wrap-' + CSS.escape(name));
@@ -642,8 +703,9 @@
 
     const PAD  = { top: 28, right: 20, bottom: 50, left: CHART_PAD_LEFT };
     const _rangeKey = _getProgressRange();
-    const _rawBest  = sessions.map(s => Math.max(0, ...s.sets.map(st => parseFloat(st.reps) || 0)));
-    const _agg   = _aggregateChart(sessions.map(s => s.date), _rawBest, _rangeKey);
+    const _unit     = _strengthUnit(name, sessions);
+    const _rawBest  = sessions.map(s => _sessionStrength(name, s.sets, _unit));
+    const _agg   = _aggregateChart(sessions.map(s => s.date), _rawBest, _rangeKey, 'max');   /* strength is a level, never summed: a week/month shows its strongest training */
     const bestReps = _agg.values;
     const n = bestReps.length;
     const _scale = _chartXScale(_agg.times, _horizonDaysFor(_rangeKey, _agg.times), PAD, containerW);
@@ -722,7 +784,7 @@
     ctx.textBaseline = 'middle';
     ctx.translate(8, PAD.top + cH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText(isTimeBased(name) ? 'Seconds' : 'Reps', 0, 0);
+    ctx.fillText(_unit === 'kg' ? 'Est. max kg' : _unit === 's' ? 'Seconds' : 'Reps', 0, 0);
     ctx.restore();
 
     const pts = bestReps.map((r, i) => ({ x: xOf(i), y: yOf(r) }));
@@ -791,12 +853,12 @@
     }
 
     /* mode indicator: sticky label drawn by _stickYAxis so it stays in view */
-    canvas.dataset.legend = isTimeBased(name) ? 'Seconds' : 'Reps';
+    canvas.dataset.legend = 'Strength';
     canvas.dataset.legendTop = String(PAD.top - 14);
     canvas.dataset.legendRight = String(PAD.right);
     canvas.dataset.legendColor = labelColor;
 
-    _attachDotTooltip(canvas, bestReps.map((v, i) => ({ x: xOf(i), y: yOf(v), label: _agg.labels[i], value: String(Math.round(v)) + (isTimeBased(name) ? 's' : '') })));
+    _attachDotTooltip(canvas, bestReps.map((v, i) => ({ x: xOf(i), y: yOf(v), label: _agg.labels[i], value: _fmtStrength(v, _unit) })));
     _scrollChartRight(wrap, PAD.left);
   }
 
@@ -804,7 +866,7 @@
     const wrap = document.getElementById('wrap-' + CSS.escape(name));
     if (!wrap) return;
 
-    const _rawTotals = sessions.map(s => calcSessionIntensity(name, s.sets));
+    const _rawTotals = sessions.map(s => calcSessionIntensity(name, s.sets, s.date));
     if (_rawTotals.every(v => v === 0)) {
       wrap.innerHTML = '<div style="text-align:center;padding:.75rem 0 .875rem;font-size:.8125rem;color:var(--tertiary)">Log weight or reps to see intensity</div>';
       return;
@@ -1580,7 +1642,7 @@
     const wrap = document.getElementById('wrap-' + CSS.escape(name));
     if (!wrap) return;
 
-    const values = sessions.map(s => calcSessionIntensity(name, s.sets));
+    const values = sessions.map(s => calcSessionIntensity(name, s.sets, s.date));
     if (values.every(v => v === 0)) {
       wrap.innerHTML = '<div style="text-align:center;padding:1.5rem 0;font-size:.8125rem;color:var(--tertiary)">Log weight or reps to see intensity</div>';
       return;
@@ -1731,7 +1793,7 @@
     const wrap = document.getElementById('int-wrap-' + CSS.escape(name));
     if (!wrap) return;
 
-    const intensities = sessions.map(s => calcSessionIntensity(name, s.sets));
+    const intensities = sessions.map(s => calcSessionIntensity(name, s.sets, s.date));
     if (intensities.every(v => v === 0)) {
       wrap.innerHTML = '<div style="text-align:center;padding:.75rem 0 .875rem;font-size:.8125rem;color:var(--tertiary)">Log weight or reps to see intensity</div>';
       return;

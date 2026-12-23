@@ -124,19 +124,122 @@ function heightLeverFactor(name) {
   return Math.min(1.10, Math.max(0.90, 1 + delta * 0.002));
 }
 
-function calcSetIntensity(name, reps, kg) {
-  const meta = getExMeta(name);
-  const rawReps = parseFloat(reps);
-  const rawKg   = parseFloat(kg);
-  const raw = (isFinite(rawReps) && rawReps > 0) ? rawReps : 0;
-  const w   = (isFinite(rawKg)   && rawKg   > 0) ? rawKg   : 0;
-  const diff = (isFinite(meta.diff) && meta.diff > 0) ? meta.diff : 1;
-  if (!raw) return 0;
-  const r = meta.tb ? raw / 6 : raw;
-  const base = meta.type === 'w'
-    ? diff * r * (w || 1)
-    : diff * r * (1 + w / getUserBW());
-  return Math.round(base * heightLeverFactor(name));
+// === EFFORT SCORE (⚡) — backlog item 54, replaces the old difficulty × reps × kg formula ===
+// Each set scores 0–10: how much of YOUR limit you used at that weight, measured against your best
+// performance in the same exercise BEFORE that set (last 180 days; older history if nothing recent).
+//   • load: gym exercises (type 'w') = kg on the bar; bodyweight exercises = bodyweight + added kg
+//   • reps: your best set becomes an estimated max (Epley: load × (1 + reps/30)); from it we know how many
+//           reps you could do at today's load. Score = 10 × the larger of (reps done ÷ reps possible)^0.7
+//           and (1 − reps left in the tank ÷ 10)
+//   • holds: the same with seconds (best load × seconds)
+//   • a set at or beyond your best scores 10; the first time you do an exercise a set scores 6 (estimate)
+// A training's ⚡ is the sum of its sets, so trainings of any kind can be compared.
+// calcSetPerformance() is the separate strength number (only comparable within one exercise).
+const EFFORT_LOOKBACK_DAYS = 180;
+const EFFORT_FIRST_TIME    = 6;
+const EFFORT_CURVE         = 0.7;
+
+function _effortNum(v) { const n = parseFloat(v); return (isFinite(n) && n > 0) ? n : 0; }
+
+/* load that is moved: kg for gym exercises (0 = logged without kg), bodyweight + added kg otherwise */
+function _effortLoad(meta, kg) {
+  if (meta.type === 'w') return kg > 0 ? kg : 0;
+  return Math.max(getUserBW() || 0, 1) + kg;
+}
+
+/* strength of one set: estimated max for reps, load × seconds for holds, plain reps for gym sets without kg */
+function calcSetPerformance(name, reps, kg) {
+  const meta = getExMeta((name || '').trim());
+  const r = _effortNum(reps), w = _effortNum(kg);
+  if (!r) return 0;
+  const L = _effortLoad(meta, w);
+  let p;
+  if (meta.tb)  p = r * (L || 1);
+  else if (!L)  p = r;
+  else          p = L * (1 + r / 30);
+  return isFinite(p) ? p : 0;
+}
+
+/* per exercise: every logged set as { t: time, p: performance, noKg } — rebuilt when the history changes */
+let _effCache = { sig: '', at: 0, map: null };
+function _effortIndex() {
+  const list = (typeof workouts !== 'undefined' && Array.isArray(workouts)) ? workouts : [];
+  const sig = list.length + '|' + (list[0] && list[0].date) + '|' + getUserBW() + '|' + (localStorage.getItem('customExMeta') || '').length;
+  if (_effCache.map && _effCache.sig === sig && Date.now() - _effCache.at < 2000) return _effCache.map;
+  const map = new Map();
+  list.forEach(w => {
+    const t = Date.parse(w && w.date);
+    if (!isFinite(t)) return;
+    (w.exercises || []).forEach(ex => {
+      const name = (ex.name || '').trim();
+      if (!name) return;
+      const meta = getExMeta(name);
+      (ex.sets || []).forEach(st => {
+        const p = calcSetPerformance(name, st.reps, st.kg);
+        if (!(p > 0)) return;
+        if (!map.has(name)) map.set(name, []);
+        map.get(name).push({ t, p, noKg: meta.type === 'w' && !_effortNum(st.kg) });
+      });
+    });
+  });
+  _effCache = { sig, at: Date.now(), map };
+  return map;
+}
+
+/* best performance up to and including the training at atMs (its own sets count, later trainings never;
+   recent window first, then older history) */
+function _effortCapacity(name, atMs, noKg) {
+  const arr = _effortIndex().get(name);
+  if (!arr) return 0;
+  const from = atMs - EFFORT_LOOKBACK_DAYS * 864e5;
+  let recent = 0, older = 0;
+  for (const e of arr) {
+    if (e.t > atMs || e.noKg !== noKg) continue;
+    if (e.t >= from) { if (e.p > recent) recent = e.p; }
+    else if (e.p > older) older = e.p;
+  }
+  return recent || older;
+}
+
+/* atDate: the date of the training the set belongs to (omit for the training in progress).
+   sessionSets: the other sets of this exercise in the training in progress (not saved yet), so your best
+   set today is the reference when it beats your history (e.g. a new exercise: 9 reps → 10, 6 reps → 8). */
+function calcSetIntensity(name, reps, kg, atDate, sessionSets) {
+  const nm = (name || '').trim();
+  const meta = getExMeta(nm);
+  const r = _effortNum(reps), w = _effortNum(kg);
+  if (!r || !isFinite(r)) return 0;
+  const perf = calcSetPerformance(nm, r, w);
+  if (!(perf > 0)) return 0;
+  const t = typeof atDate === 'number' ? atDate : (atDate != null ? Date.parse(atDate) : NaN);
+  const atMs = isFinite(t) ? t : Date.now() + 1;
+  const noKg = meta.type === 'w' && !w;
+  let cap = _effortCapacity(nm, atMs, noKg);
+  (sessionSets || []).forEach(st => {
+    const sk = _effortNum(st && st.kg);
+    if ((meta.type === 'w' && !sk) !== noKg) return;
+    const p = calcSetPerformance(nm, st && st.reps, sk);
+    if (p > cap) cap = p;
+  });
+  if (!cap) return EFFORT_FIRST_TIME;
+  const L = _effortLoad(meta, w);
+  let possible;
+  if (meta.tb)   possible = cap / (L || 1);
+  else if (noKg) possible = cap;
+  else           possible = 30 * (cap / L - 1);
+  if (!(possible > 0)) return 10;               /* heavier than your best estimated max */
+  const frac = Math.min(1, r / possible);
+  let s = Math.pow(frac, EFFORT_CURVE);         /* share of the reps / seconds you could do */
+  /* reps sets: also count reps left in the tank — 2 heavy reps with only 3 left are hard even though
+     2 of 5 is a small share. Whichever shows the set closer to your limit wins. */
+  if (!meta.tb) s = Math.max(s, 1 - (possible - r) / 10);
+  const score = Math.round(10 * Math.min(1, s));
+  return isFinite(score) ? score : 0;
+}
+
+function calcSessionIntensity(name, sets, atDate) {
+  return (sets || []).reduce((s, st) =>
+    s + calcSetIntensity(name, parseFloat(st.reps) || 0, parseFloat(st.kg) || 0, atDate), 0);
 }
 
 function fmtInt(n) {
@@ -367,101 +470,122 @@ function assertFalsy(val, msg) {
 /* ══════════════════════════════════════════════════════════
    INTENSITY INDEX
    ══════════════════════════════════════════════════════════ */
-suite('Intensity Index');
+suite('Effort Score (⚡)');
+/* fixtures: a fresh history per test; the effort index cache is cleared so each test sees its own history */
+function _effSet(list) { workouts = list; _effCache = { sig: '', at: 0, map: null }; }
 
-runTest('Reps-based bw exercise: diff=2, 10 reps, no weight → 20', () => {
+runTest('No history for the exercise → first-time estimate 6', () => {
+  _mockBW = 75; _effSet([]);
+  assertEqual(calcSetIntensity('Muscle-ups', 4, 0), 6);
+});
+
+runTest('Same set as your best → 10', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Muscle-ups', sets:[{reps:10}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 10, 0), 10);
+});
+
+runTest('4 of your best 10 muscle-ups → 5', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Muscle-ups', sets:[{reps:10}]}])]);
+  // share 0.4^0.7 = 0.53, reps left 6 → 0.4; larger wins → 5
+  assertEqual(calcSetIntensity('Muscle-ups', 4, 0), 5);
+});
+
+runTest('9 of your best 10 → 9', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Muscle-ups', sets:[{reps:10}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 9, 0), 9);
+});
+
+runTest('Heavy deadlift: 2 × 120 kg when best is 5 × 120 kg → 7 (only 3 reps left)', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Deadlift', sets:[{reps:5, kg:120}]}])]);
+  // est. max 140 → 5 reps possible at 120; 3 left → 1 - 3/10 = 0.7
+  assertEqual(calcSetIntensity('Deadlift', 2, 120), 7);
+});
+
+runTest('Gym and calisthenics near the limit score alike (deadlift 4/5 vs muscle-ups 8/10)', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [
+    {name:'Deadlift', sets:[{reps:5, kg:120}]}, {name:'Muscle-ups', sets:[{reps:10}]}])]);
+  const dl = calcSetIntensity('Deadlift', 4, 120), mu = calcSetIntensity('Muscle-ups', 8, 0);
+  assertTruthy(Math.abs(dl - mu) <= 1, `deadlift ${dl} vs muscle-ups ${mu}`);
+});
+
+runTest('Kilos no longer inflate the score: heavy deadlift set ≤ 10', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Deadlift', sets:[{reps:5, kg:120}]}])]);
+  assertTruthy(calcSetIntensity('Deadlift', 5, 200) <= 10, 'capped at 10');
+});
+
+runTest('Beating your best (more added weight) → 10', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Pull-ups', sets:[{reps:10}]}])]);
+  assertEqual(calcSetIntensity('Pull-ups', 5, 20), 10);
+});
+
+runTest('A new exercise: your best set today is the reference (9 reps → 10, 6 reps → 8)', () => {
+  _mockBW = 75; _effSet([]);
+  const today = [{reps:9}, {reps:6}];
+  assertEqual(calcSetIntensity('Muscle-ups', 9, 0, undefined, today), 10);
+  assertEqual(calcSetIntensity('Muscle-ups', 6, 0, undefined, today), 8);
+});
+
+runTest('A saved training counts its own sets (best set of a first training → 10)', () => {
+  _mockBW = 75; const d = daysAgo(3);
+  _effSet([makeWorkout(d, [{name:'Muscle-ups', sets:[{reps:9}, {reps:6}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 9, 0, d), 10);
+  assertEqual(calcSetIntensity('Muscle-ups', 6, 0, d), 8);
+});
+
+runTest('Later trainings never count (date given)', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(1), [{name:'Muscle-ups', sets:[{reps:20}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 10, 0, daysAgo(10)), 6);    // nothing before → estimate
+  assertEqual(calcSetIntensity('Muscle-ups', 10, 0), 6);                  // live: best 20 → 0.5^0.7 → 6
+});
+
+runTest('Recent 180 days are preferred over an older best', () => {
+  _mockBW = 75; _effSet([
+    makeWorkout(daysAgo(10),  [{name:'Muscle-ups', sets:[{reps:5}]}]),
+    makeWorkout(daysAgo(300), [{name:'Muscle-ups', sets:[{reps:20}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 5, 0), 10);
+});
+
+runTest('Older best is used when nothing is recent', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(300), [{name:'Muscle-ups', sets:[{reps:10}]}])]);
+  assertEqual(calcSetIntensity('Muscle-ups', 10, 0), 10);
+});
+
+runTest('Holds: 10 s when best is 12 s → 9', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Front Lever Hold', sets:[{reps:12}]}])]);
+  assertEqual(calcSetIntensity('Front Lever Hold', 10, 0), 9);
+});
+
+runTest('Gym exercise logged without kg uses its own reps history', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Bench press', sets:[{reps:20}, {reps:5, kg:100}]}])]);
+  assertEqual(calcSetIntensity('Bench press', 20, 0), 10);
+  assertEqual(calcSetIntensity('Bench press', 5, 100), 10);
+});
+
+runTest('Training total = sum of its sets', () => {
+  _mockBW = 75; _effSet([makeWorkout(daysAgo(7), [{name:'Muscle-ups', sets:[{reps:10}]}])]);
+  assertEqual(calcSessionIntensity('Muscle-ups', [{reps:10}, {reps:9}]), 19);
+});
+
+runTest('Performance: Epley estimate for gym sets, bodyweight + added kg for bodyweight sets', () => {
   _mockBW = 75;
-  // Push-ups: type=bw, diff=2
-  // base = 2 * 10 * (1 + 0/75) = 20. heightFactor=1 (not lever). result=20
-  assertEqual(calcSetIntensity('Push-ups', 10, 0), 20);
+  assertEqual(Math.round(calcSetPerformance('Deadlift', 5, 120)), 140);
+  assertEqual(Math.round(calcSetPerformance('Pull-ups', 30, 0)), 150);
+  assertEqual(calcSetPerformance('Front Lever Hold', 10, 0), 750);
 });
 
-runTest('Reps-based bw with bodyweight fraction: diff=6, 5 reps, 10kg added, BW=75 → correct', () => {
-  _mockBW = 75;
-  // Pull-ups: diff=6, bw, 5 reps, +10kg added weight
-  // base = 6 * 5 * (1 + 10/75) = 30 * 1.1333 = 34.0 → Math.round = 34
-  const result = calcSetIntensity('Pull-ups', 5, 10);
-  const expected = Math.round(6 * 5 * (1 + 10/75));
-  assertEqual(result, expected);
-});
-
-runTest('Weighted exercise: diff=5, 8 reps, 60kg → 2400', () => {
-  // Bench press: type=w, diff=5
-  // base = 5 * 8 * 60 = 2400. heightFactor=1
-  assertEqual(calcSetIntensity('Bench press', 8, 60), 2400);
-});
-
-runTest('Weighted exercise with zero weight: diff=5, 8 reps, 0kg → uses weight=1', () => {
-  // type=w, w||1 = 1 → base = 5 * 8 * 1 = 40
-  assertEqual(calcSetIntensity('Bench press', 8, 0), 40);
-});
-
-runTest('Isometric (tb=1): diff=7, 60 secs → 7 * (60/6) * 1 = 70', () => {
-  _mockBW = 75;
-  // Handstand Hold: type=bw, diff=7, tb=1
-  // r = 60/6 = 10; base = 7 * 10 * (1 + 0/75) = 70
-  assertEqual(calcSetIntensity('Handstand Hold', 60, 0), 70);
-});
-
-runTest('Isometric + added weight: diff=7, 60 secs, +10kg, BW=75', () => {
-  _mockBW = 75;
-  // r = 60/6 = 10; base = 7 * 10 * (1 + 10/75)
-  const expected = Math.round(7 * (60/6) * (1 + 10/75));
-  assertEqual(calcSetIntensity('Handstand Hold', 60, 10), expected);
-});
-
-runTest('Zero reps → intensity = 0, no crash', () => {
+runTest('Zero / empty / invalid reps → 0, no crash', () => {
+  _effSet([]);
   assertEqual(calcSetIntensity('Pull-ups', 0, 0), 0);
-});
-
-runTest('Zero reps string → intensity = 0', () => {
   assertEqual(calcSetIntensity('Pull-ups', '0', 0), 0);
+  assertEqual(calcSetIntensity('Push-ups', null, undefined), 0);
+  assertEqual(calcSetIntensity('Push-ups', 'abc', 0), 0);
 });
 
-runTest('Zero difficulty (unknown exercise) → still computes (diff=3 fallback)', () => {
-  // Unknown exercise gets {type:'bw', diff:3}
-  const result = calcSetIntensity('Unknown XYZ', 10, 0);
-  assertNotNaN(result, 'Unknown exercise intensity');
-  assertEqual(result, Math.round(3 * 10 * 1));
-});
-
-runTest('Null/undefined reps → 0, no crash', () => {
-  assertNoThrow(() => {
-    const r = calcSetIntensity('Push-ups', null, undefined);
-    assertEqual(r, 0);
-  }, 'calcSetIntensity with null reps');
-});
-
-runTest('Intensity never returns NaN for extreme valid inputs', () => {
+runTest('Effort never returns NaN for extreme valid inputs', () => {
+  _effSet([makeWorkout(daysAgo(7), [{name:'Deadlift', sets:[{reps:5, kg:120}]}])]);
   const r = calcSetIntensity('Deadlift', 999, 300);
-  assertNotNaN(r, 'extreme inputs');
-  assertNotInfinity(r, 'extreme inputs');
-});
-
-runTest('Lever exercise height factor at 175cm → factor = 1.0', () => {
-  _mockHeight = 175;
-  assertEqual(heightLeverFactor('Full front lever'), 1.0);
-});
-
-runTest('Lever exercise: 185cm → factor = 1.02', () => {
-  _mockHeight = 185;
-  assertEqual(heightLeverFactor('Full front lever'), 1.02);
-});
-
-runTest('Lever exercise: 155cm → clamped to 0.90', () => {
-  _mockHeight = 155; // 175-20 = -0.04 → would be 0.96 → no, 155: delta=-20, 1 + -20*0.002 = 0.96
-  // Actually 155cm: delta = -20, factor = max(0.90, 0.96) = 0.96
-  assertEqual(heightLeverFactor('Full front lever'), 0.96);
-  _mockHeight = 125; // delta = -50 → 1 - 0.1 = 0.90, clamped
-  assertEqual(heightLeverFactor('Full front lever'), 0.90);
-  _mockHeight = 175; // reset
-});
-
-runTest('Non-lever exercise ignores height → factor always 1', () => {
-  _mockHeight = 200;
-  assertEqual(heightLeverFactor('Push-ups'), 1);
-  assertEqual(heightLeverFactor('Bench press'), 1);
-  _mockHeight = 175;
+  assertNotNaN(r, 'extreme inputs'); assertNotInfinity(r, 'extreme inputs');
+  _effSet([]);
 });
 
 /* ══════════════════════════════════════════════════════════
@@ -790,11 +914,12 @@ runTest('Single data point for range filtering → no crash', () => {
 });
 
 runTest('All sets have weight=0 → weight factor defaults to 1 (not 0 or NaN) for weighted exercises', () => {
-  // type='w': base = diff * r * (w || 1) — w||1 ensures 1 when w=0
+  // effort score: a gym set without kg still counts (first time → estimate 6)
+  _effSet([]);
   const result = calcSetIntensity('Bench press', 10, 0);
   assertNotNaN(result, 'zero weight weighted exercise');
   assertTruthy(result > 0, `Expected > 0, got ${result}`);
-  assertEqual(result, 5 * 10 * 1); // diff=5, r=10, w||1=1
+  assertEqual(result, 6);
 });
 
 runTest('Bodyweight exercise: zero BW in calculations → no division-by-zero crash', () => {
@@ -909,9 +1034,10 @@ suite('Display Safety');
 
 runTest('Exercise name with special chars: é, ü → intensity computed without crash', () => {
   assertNoThrow(() => calcSetIntensity('Développé', 10, 0), 'accented chars');
-  // Falls back to {type:'bw',diff:3}
+  // no history → first-time estimate
+  _effSet([]);
   const r = calcSetIntensity('Développé', 10, 0);
-  assertEqual(r, 30);
+  assertEqual(r, 6);
 });
 
 runTest('Exercise name with HTML special chars: & < > " → no crash', () => {
@@ -925,9 +1051,11 @@ runTest('Very long exercise name (60 chars) → no crash in calculations', () =>
 });
 
 runTest('999 reps → intensity calculated correctly, no overflow', () => {
-  // Push-ups: 2 * 999 * 1 = 1998
+  // effort is capped 0–10 per set; with a best of 999 the same set scores 10
+  _effSet([makeWorkout(daysAgo(7), [{name:'Push-ups', sets:[{reps:999}]}])]);
   const result = calcSetIntensity('Push-ups', 999, 0);
-  assertEqual(result, 1998);
+  assertEqual(result, 10);
+  _effSet([]);
   assertNotNaN(result);
   assertNotInfinity(result);
 });
@@ -970,18 +1098,18 @@ runTest('[DESIGN] Weekly boundary: Sunday workout at 23:59 → NOT in next week'
   assertEqual(countWorkoutsInPeriod('week'), 0);
 });
 
-runTest('[DESIGN] Weighted exercise: zero weight should not silently produce weight=0 instead of 1', () => {
-  // If w||1 is missing, bench press with 0kg would give diff*r*0 = 0 (wrong)
-  const zeroWeight = calcSetIntensity('Bench press', 10, 0);
-  const oneKg      = calcSetIntensity('Bench press', 10, 1);
-  // They should be equal (both use weight=1 as minimum)
-  assertEqual(zeroWeight, oneKg);
+runTest('[DESIGN] Weighted exercise without kg never scores 0 just because kg is missing', () => {
+  _effSet([makeWorkout(daysAgo(7), [{name:'Bench press', sets:[{reps:5, kg:100}]}])]);
+  assertTruthy(calcSetIntensity('Bench press', 10, 0) > 0, 'kg-less gym set counts');
+  _effSet([]);
 });
 
-runTest('[DESIGN] BW exercise with 0 added weight → uses (1 + 0/BW) = 1 multiplier', () => {
+runTest('[DESIGN] Bodyweight exercise: half of your best reps → 6', () => {
   _mockBW = 75;
-  // diff=2, reps=10, kg=0 → base = 2 * 10 * (1 + 0/75) = 20
-  assertEqual(calcSetIntensity('Push-ups', 10, 0), 20);
+  // 10 of your best 20 push-ups: half the reps, 10 left → 0.5^0.7 → 6
+  _effSet([makeWorkout(daysAgo(7), [{name:'Push-ups', sets:[{reps:20}]}])]);
+  assertEqual(calcSetIntensity('Push-ups', 10, 0), 6);
+  _effSet([]);
 });
 
 runTest('[DESIGN] calcSetIntensity with non-numeric reps string → 0, not NaN', () => {

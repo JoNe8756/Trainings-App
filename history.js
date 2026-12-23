@@ -35,10 +35,10 @@
 
   function toggleHistMonth(key) {
     const state = _getHistFolderState();
-    state[key] = !_isHistMonthOpen(key, state);
-    _setHistFolderState(state);
     const body = document.getElementById('hist-body-' + key);
     const chev = document.getElementById('hist-chev-' + key);
+    state[key] = !_isHistMonthOpen(key, state);
+    _setHistFolderState(state);
     if (!body) return;
     if (state[key]) {
       body.style.height = body.scrollHeight + 'px';
@@ -106,7 +106,7 @@
         const k = parseFloat(s.kg)   || 0;
         totalReps += r;
         totalVol  += r * k;
-        totalIntensity += calcSetIntensity(ex.name, r, k);
+        totalIntensity += calcSetIntensity(ex.name, r, k, w.date);
       });
     });
     // Also count killer exercises in totals
@@ -114,7 +114,7 @@
       (ex.sets || []).forEach(s => {
         const r = parseFloat(s.reps) || 0;
         totalReps += r;
-        totalIntensity += calcSetIntensity(ex.name, r, 0);
+        totalIntensity += calcSetIntensity(ex.name, r, 0, w.date);
       });
     });
 
@@ -179,7 +179,7 @@
       const setRows = (ex.sets || []).map((s, i) => {
         const r = parseFloat(s.reps) || 0;
         const k = parseFloat(s.kg)   || 0;
-        const intensity = calcSetIntensity(ex.name, r, k);
+        const intensity = calcSetIntensity(ex.name, r, k, w.date);
         exIntTotal += intensity;
         totalExReps += r;
         const kgCell   = k > 0 ? k + 'kg' : '—';
@@ -240,7 +240,7 @@
 
     // ── Intensity ranking
     const exRanked = (w.exercises || []).filter(ex => !ex.killer).map(ex => {
-      const exInt = (ex.sets || []).reduce((s, st) => s + calcSetIntensity(ex.name, parseFloat(st.reps)||0, parseFloat(st.kg)||0), 0);
+      const exInt = (ex.sets || []).reduce((s, st) => s + calcSetIntensity(ex.name, parseFloat(st.reps)||0, parseFloat(st.kg)||0, w.date), 0);
       return { name: ex.name, intensity: exInt };
     }).filter(x => x.intensity > 0).sort((a, b) => b.intensity - a.intensity);
 
@@ -264,7 +264,7 @@
       const setRows = (ex.sets || []).map((s, i) => {
         const r = parseFloat(s.reps) || 0;
         const k = parseFloat(s.kg)   || 0;
-        const intensity = calcSetIntensity(ex.name, r, k);
+        const intensity = calcSetIntensity(ex.name, r, k, w.date);
         exIntTotal += intensity;
         totalExReps += r;
         const kgCell   = k > 0 ? k + 'kg' : '—';
@@ -394,7 +394,7 @@ window.renderExerciseTrendModal = function() {
       var r = parseFloat(s.reps) || 0, k = parseFloat(s.kg) || 0;
       if (r > 0) {
         totalReps += r;
-        totalInt += (typeof calcSetIntensity === 'function' ? calcSetIntensity(name, r, k) : r * (k || 1));
+        totalInt += (typeof calcSetIntensity === 'function' ? calcSetIntensity(name, r, k, w.date) : r * (k || 1));
       }
     });
     sessions.push({ date: w.date, totalReps: totalReps, totalInt: totalInt, sets: ex.sets || [] });
@@ -420,7 +420,7 @@ window.renderExerciseTrendModal = function() {
     var rowsHTML = '';
     (sess.sets || []).forEach(function(s, idx) {
       var r = parseFloat(s.reps)||0, k = parseFloat(s.kg)||0;
-      var inten = typeof calcSetIntensity === 'function' ? calcSetIntensity(name,r,k) : r*(k||1);
+      var inten = typeof calcSetIntensity === 'function' ? calcSetIntensity(name,r,k,sess.date) : r*(k||1);
       var intStr = inten > 0 ? ('⚡ ' + (typeof fmtInt==='function' ? fmtInt(inten) : Math.round(inten).toLocaleString())) : '';
       rowsHTML += '<div style="display:flex;align-items:center;gap:12px;padding:8px 0;' + (idx>0?'border-top:.5px solid #2C2C2E;':'') + '">' +
         '<span style="font-size:12px;color:#8E8E93;min-width:28px;">S'+(idx+1)+'</span>' +

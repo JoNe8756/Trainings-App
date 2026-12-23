@@ -1154,7 +1154,7 @@
         const reps = (ex.sets || []).map(s => parseFloat(s.reps) || 0).filter(r => r > 0);
         (ex.sets || []).forEach(s => {
           const r = parseFloat(s.reps) || 0, k = parseFloat(s.kg) || 0;
-          if (r > 0) intensity += (typeof calcSetIntensity === 'function' ? calcSetIntensity(ex.name, r, k) : r * (k || 1));
+          if (r > 0) intensity += (typeof calcSetIntensity === 'function' ? calcSetIntensity(ex.name, r, k, w.date) : r * (k || 1));
         });
         return `${ex.name} ${sets}x(${reps.length ? reps.join('/') : '—'} reps)`;
       }).join('; ');
@@ -2194,7 +2194,7 @@ Respond ONLY with a valid JSON object, no markdown, no backticks, no explanation
       (w.exercises || []).forEach(ex => {
         (ex.sets || []).forEach(s => {
           const r = parseFloat(s.reps) || 0, k = parseFloat(s.kg) || 0;
-          if (r > 0) totalInt += (typeof calcSetIntensity === 'function' ? calcSetIntensity(ex.name, r, k) : r * (k || 1));
+          if (r > 0) totalInt += (typeof calcSetIntensity === 'function' ? calcSetIntensity(ex.name, r, k, w.date) : r * (k || 1));
         });
       });
       out.push({ date: w.date, totalInt });

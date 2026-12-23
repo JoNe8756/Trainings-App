@@ -4,33 +4,122 @@
    add-exercise flow. Loaded early (after app.js) because restore-on-load, _pickVoice()
    and init-time renderers reference these at page load. */
 
-  // === INTENSITY INDEX ===
-  // === ISOMETRIC INTENSITY ===
-  // Seconds-based sets: intensity = seconds x difficulty^ISO_DIFFICULTY_EXPONENT / ISO_DIVISOR x weightFactor.
-  // Exponent makes harder holds score disproportionately more; divisor scales results to the rep-based range.
-  const ISO_DIFFICULTY_EXPONENT = 2.5;
-  const ISO_DIVISOR = 37;
+  // === EFFORT SCORE (⚡) — backlog item 54, replaces the old difficulty × reps × kg formula ===
+  // Each set scores 0–10: how much of YOUR limit you used at that weight, measured against your best
+  // performance in the same exercise BEFORE that set (last 180 days; older history if nothing recent).
+  //   • load: gym exercises (type 'w') = kg on the bar; bodyweight exercises = bodyweight + added kg
+  //   • reps: your best set becomes an estimated max (Epley: load × (1 + reps/30)); from it we know how many
+  //           reps you could do at today's load. Score = 10 × the larger of (reps done ÷ reps possible)^0.7
+  //           and (1 − reps left in the tank ÷ 10)
+  //   • holds: the same with seconds (best load × seconds)
+  //   • a set at or beyond your best scores 10; the first time you do an exercise a set scores 6 (estimate)
+  // A training's ⚡ is the sum of its sets, so trainings of any kind can be compared.
+  // calcSetPerformance() is the separate strength number (only comparable within one exercise).
+  const EFFORT_LOOKBACK_DAYS = 180;
+  const EFFORT_FIRST_TIME    = 6;
+  const EFFORT_CURVE         = 0.7;
 
-  function calcSetIntensity(name, reps, kg) {
-    const meta = getExMeta(name);
-    const rawReps = parseFloat(reps);
-    const rawKg   = parseFloat(kg);
-    const raw  = (isFinite(rawReps) && rawReps > 0) ? rawReps : 0;
-    const w    = (isFinite(rawKg)   && rawKg   > 0) ? rawKg   : 0;
-    const diff = (isFinite(meta.diff) && meta.diff > 0) ? meta.diff : 1;
-    if (!raw) return 0;
-    const bw   = Math.max(getUserBW() || 0, 1);  // never divide by zero
-    const wf   = meta.type === 'w' ? (w || 1) : (1 + w / bw);
-    const base = meta.tb
-      ? raw * Math.pow(diff, ISO_DIFFICULTY_EXPONENT) / ISO_DIVISOR * wf
-      : diff * raw * wf;
-    const result = Math.round(base * heightLeverFactor(name));
-    return isFinite(result) ? result : 0;
+  function _effortNum(v) { const n = parseFloat(v); return (isFinite(n) && n > 0) ? n : 0; }
+
+  /* load that is moved: kg for gym exercises (0 = logged without kg), bodyweight + added kg otherwise */
+  function _effortLoad(meta, kg) {
+    if (meta.type === 'w') return kg > 0 ? kg : 0;
+    return Math.max(getUserBW() || 0, 1) + kg;
   }
 
-  function calcSessionIntensity(name, sets) {
-    return sets.reduce((s, st) =>
-      s + calcSetIntensity(name, parseFloat(st.reps) || 0, parseFloat(st.kg) || 0), 0);
+  /* strength of one set: estimated max for reps, load × seconds for holds, plain reps for gym sets without kg */
+  function calcSetPerformance(name, reps, kg) {
+    const meta = getExMeta((name || '').trim());
+    const r = _effortNum(reps), w = _effortNum(kg);
+    if (!r) return 0;
+    const L = _effortLoad(meta, w);
+    let p;
+    if (meta.tb)  p = r * (L || 1);
+    else if (!L)  p = r;
+    else          p = L * (1 + r / 30);
+    return isFinite(p) ? p : 0;
+  }
+
+  /* per exercise: every logged set as { t: time, p: performance, noKg } — rebuilt when the history changes */
+  let _effCache = { sig: '', at: 0, map: null };
+  function _effortIndex() {
+    const list = (typeof workouts !== 'undefined' && Array.isArray(workouts)) ? workouts : [];
+    const sig = list.length + '|' + (list[0] && list[0].date) + '|' + getUserBW() + '|' + (localStorage.getItem('customExMeta') || '').length;
+    if (_effCache.map && _effCache.sig === sig && Date.now() - _effCache.at < 2000) return _effCache.map;
+    const map = new Map();
+    list.forEach(w => {
+      const t = Date.parse(w && w.date);
+      if (!isFinite(t)) return;
+      (w.exercises || []).forEach(ex => {
+        const name = (ex.name || '').trim();
+        if (!name) return;
+        const meta = getExMeta(name);
+        (ex.sets || []).forEach(st => {
+          const p = calcSetPerformance(name, st.reps, st.kg);
+          if (!(p > 0)) return;
+          if (!map.has(name)) map.set(name, []);
+          map.get(name).push({ t, p, noKg: meta.type === 'w' && !_effortNum(st.kg) });
+        });
+      });
+    });
+    _effCache = { sig, at: Date.now(), map };
+    return map;
+  }
+
+  /* best performance up to and including the training at atMs (its own sets count, later trainings never;
+     recent window first, then older history) */
+  function _effortCapacity(name, atMs, noKg) {
+    const arr = _effortIndex().get(name);
+    if (!arr) return 0;
+    const from = atMs - EFFORT_LOOKBACK_DAYS * 864e5;
+    let recent = 0, older = 0;
+    for (const e of arr) {
+      if (e.t > atMs || e.noKg !== noKg) continue;
+      if (e.t >= from) { if (e.p > recent) recent = e.p; }
+      else if (e.p > older) older = e.p;
+    }
+    return recent || older;
+  }
+
+  /* atDate: the date of the training the set belongs to (omit for the training in progress).
+     sessionSets: the other sets of this exercise in the training in progress (not saved yet), so your best
+     set today is the reference when it beats your history (e.g. a new exercise: 9 reps → 10, 6 reps → 8). */
+  function calcSetIntensity(name, reps, kg, atDate, sessionSets) {
+    const nm = (name || '').trim();
+    const meta = getExMeta(nm);
+    const r = _effortNum(reps), w = _effortNum(kg);
+    if (!r || !isFinite(r)) return 0;
+    const perf = calcSetPerformance(nm, r, w);
+    if (!(perf > 0)) return 0;
+    const t = typeof atDate === 'number' ? atDate : (atDate != null ? Date.parse(atDate) : NaN);
+    const atMs = isFinite(t) ? t : Date.now() + 1;
+    const noKg = meta.type === 'w' && !w;
+    let cap = _effortCapacity(nm, atMs, noKg);
+    (sessionSets || []).forEach(st => {
+      const sk = _effortNum(st && st.kg);
+      if ((meta.type === 'w' && !sk) !== noKg) return;
+      const p = calcSetPerformance(nm, st && st.reps, sk);
+      if (p > cap) cap = p;
+    });
+    if (!cap) return EFFORT_FIRST_TIME;
+    const L = _effortLoad(meta, w);
+    let possible;
+    if (meta.tb)   possible = cap / (L || 1);
+    else if (noKg) possible = cap;
+    else           possible = 30 * (cap / L - 1);
+    if (!(possible > 0)) return 10;               /* heavier than your best estimated max */
+    const frac = Math.min(1, r / possible);
+    let s = Math.pow(frac, EFFORT_CURVE);         /* share of the reps / seconds you could do */
+    /* reps sets: also count reps left in the tank — 2 heavy reps with only 3 left are hard even though
+       2 of 5 is a small share. Whichever shows the set closer to your limit wins. */
+    if (!meta.tb) s = Math.max(s, 1 - (possible - r) / 10);
+    const score = Math.round(10 * Math.min(1, s));
+    return isFinite(score) ? score : 0;
+  }
+
+  function calcSessionIntensity(name, sets, atDate) {
+    return (sets || []).reduce((s, st) =>
+      s + calcSetIntensity(name, parseFloat(st.reps) || 0, parseFloat(st.kg) || 0, atDate), 0);
   }
 
   function fmtInt(n) {
@@ -137,11 +226,11 @@
     const banner = document.getElementById('resume-banner');
     if (!banner) return;
     const workoutVisible = document.getElementById('workout-screen').classList.contains('active');
-    if (_workoutActive && !workoutVisible) {
-      banner.classList.add('visible');
-    } else {
-      banner.classList.remove('visible');
-    }
+    // === ONE WAY BACK: CENTRE BUTTON ONLY (Joel, 23 Dec 2026) ===
+    /* The violet "Workout in progress" bar is no longer shown: the centre Resume
+       button does the same and now carries the workout time as its label. */
+    void workoutVisible;
+    banner.classList.remove('visible');
     /* lets scroll areas leave room so the banner never covers the last cards */
     document.body.classList.toggle('has-resume-banner', banner.classList.contains('visible'));
     _updateHomeFab();
@@ -190,6 +279,9 @@
     if (timerEl) timerEl.textContent = txt;
     const bannerTimer = document.getElementById('resume-banner-timer');
     if (bannerTimer) bannerTimer.textContent = txt;
+    /* centre button shows the running workout time inside the circle; label below says "Resume" */
+    const fabTime = document.querySelector('#home-fab .fab-time');
+    if (fabTime) fabTime.textContent = txt;
   }
 
   function togglePauseWorkout() {
@@ -636,22 +728,27 @@
     btn.style.cursor = ok ? '' : 'default';
   }
 
+  // === SET PRE-FILL RULE (Joel, 23 Dec 2026) ===
+  /* • Journey exercise: only the journey's own targets — reps (or seconds) = the planned target for every
+       set. Journeys store no planned weight, so kg stays empty (Joel, 23 Dec 2026: no values from the
+       last training in a journey session).
+     • Any other exercise: kg and reps = the same set number of the last training of that exercise; sets
+       beyond last time's count repeat last time's final set. Values are suggestions (grey, editable). */
   function _prefillSetRow(row, setIndex, exName) {
-    /* Journey exercises: pre-fill reps with the planned journey target (not PB). */
-    const jcard = row.closest('.exercise-card');
-    if (jcard && jcard.dataset.journeyKey && jcard.dataset.plannedReps) {
-      const jin = row.querySelectorAll('.set-input');
-      const planned = parseFloat(jcard.dataset.plannedReps) || 0;
-      if (jin.length && planned > 0) _markPrefill(jin[1], planned);  /* reps — editable, greyed */
-      return;                                    /* kg stays empty; skip personal-best prefill */
-    }
-    const sets = _getLastSessionSets(exName);
-    if (!sets || setIndex >= sets.length) return;
-    const s = sets[setIndex];
     const inputs = row.querySelectorAll('.set-input');
     if (!inputs.length) return;
-    if (s.kg && parseFloat(s.kg) > 0) _markPrefill(inputs[0], s.kg);
-    if (s.reps && parseFloat(s.reps) > 0) _markPrefill(inputs[1], s.reps);
+    const last = _getLastSessionSets(exName);
+    const s = (last && last.length) ? last[Math.min(setIndex, last.length - 1)] : null;
+    const lastKg   = s ? parseFloat(s.kg)   || 0 : 0;
+    const lastReps = s ? parseFloat(s.reps) || 0 : 0;
+    const jcard = row.closest('.exercise-card');
+    if (jcard && jcard.dataset.journeyKey && jcard.dataset.plannedReps) {
+      const planned = parseFloat(jcard.dataset.plannedReps) || 0;
+      if (planned > 0) _markPrefill(inputs[1], planned);
+      return;
+    }
+    if (lastKg > 0)   _markPrefill(inputs[0], lastKg);
+    if (lastReps > 0) _markPrefill(inputs[1], lastReps);
   }
 
   function _applySetStates(exId) {
@@ -662,7 +759,8 @@
       if (row.classList.contains('set-done')) return;
       if (!activeAssigned) {
         activeAssigned = true;
-        const wasFuture = row.classList.contains('set-future');
+        /* a row that was waiting, or one just added with "Add Set" (no state yet), gets the suggestion */
+        const wasFuture = row.classList.contains('set-future') || !row.classList.contains('set-active');
         row.classList.remove('set-future', 'set-upcoming');
         row.classList.add('set-active');
         row.querySelectorAll('.set-input').forEach(i => { i.disabled = false; });
@@ -761,6 +859,85 @@
     _syncAddSetBtn(exId);
   }
 
+  // === SWIPE LEFT TO DELETE A SET (replaces the ✕ button) ===
+  /* Drag a set row to the left (finger or mouse). Past the threshold the app
+     asks for confirmation, then removes the set via removeSet(). */
+  (function _initSetSwipe() {
+    const THRESH = 70, MAX = 110;
+    let row = null, x0 = 0, y0 = 0, dx = 0, dragging = false, pid = null;
+    function reset(r) {
+      if (!r) return;
+      r.style.transition = 'transform 200ms ease';
+      r.style.transform = '';
+      r.classList.remove('set-swiping', 'set-swipe-armed');
+      setTimeout(() => { r.style.transition = ''; }, 220);
+    }
+    document.addEventListener('pointerdown', e => {
+      const r = e.target.closest && e.target.closest('.sets-body .set-row');
+      if (!r || e.button > 0) return;
+      if (e.target.closest('.btn-log-set')) return;
+      row = r; x0 = e.clientX; y0 = e.clientY; dx = 0; dragging = false; pid = e.pointerId;
+    });
+    document.addEventListener('pointermove', e => {
+      if (!row || e.pointerId !== pid) return;
+      const mx = e.clientX - x0, my = e.clientY - y0;
+      if (!dragging) {
+        if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { row = null; return; }   /* vertical scroll */
+        if (mx < -10 && Math.abs(mx) > Math.abs(my)) {
+          dragging = true;
+          row.classList.add('set-swiping');
+          if (document.activeElement && row.contains(document.activeElement)) document.activeElement.blur();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}   /* mouse drag: no text left selected */
+        } else return;
+      }
+      e.preventDefault();
+      dx = Math.max(-MAX, Math.min(0, mx));
+      row.style.transform = `translateX(${dx}px)`;
+      row.classList.toggle('set-swipe-armed', dx <= -THRESH);
+    }, { passive: false });
+    function end(e) {
+      if (!row || (e && e.pointerId !== pid)) return;
+      const r = row, wasDrag = dragging, armed = dx <= -THRESH;
+      row = null; dragging = false;
+      if (!wasDrag) return;
+      /* swallow the click that follows a mouse drag */
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener('click', stop, { capture: true }), 50);
+      if (!armed) { reset(r); return; }
+      const card = r.closest('.exercise-card');
+      const num  = r.querySelector('.set-badge')?.textContent || '';
+      setTimeout(() => {
+        if (card && confirm(`Delete set ${num}?`)) removeSet(r.id, card.id);
+        else reset(r);
+      }, 10);
+    }
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', () => { if (row) { reset(row); row = null; dragging = false; } });
+  })();
+
+  // === SWIPE TIP (shown once) ===
+  /* After the first set is confirmed, show a small hint under that exercise's
+     sets once ("setSwipeTipDone"). Tap or 8 s to hide. */
+  document.addEventListener('click', e => {
+    const btn = e.target.closest && e.target.closest('.sets-body .btn-log-set');
+    if (!btn || localStorage.getItem('setSwipeTipDone')) return;
+    setTimeout(() => {
+      const row = btn.closest('.set-row');
+      if (!row || !row.classList.contains('set-done')) return;   /* set wasn't confirmed */
+      const body = row.closest('.sets-body');
+      if (!body || document.querySelector('.set-swipe-tip')) return;
+      localStorage.setItem('setSwipeTipDone', '1');
+      const tip = document.createElement('div');
+      tip.className = 'set-swipe-tip';
+      tip.textContent = '← Tip: swipe a set left to delete it';
+      body.insertAdjacentElement('afterend', tip);
+      const hide = () => { tip.classList.add('hide'); setTimeout(() => tip.remove(), 250); };
+      tip.addEventListener('click', hide);
+      setTimeout(hide, 8000);
+    }, 300);
+  });
+
   function renumberSets(exId) {
     document.querySelectorAll('#' + exId + ' .sets-body .set-row')
       .forEach((r, i) => r.querySelector('.set-badge').textContent = i + 1);
@@ -795,7 +972,8 @@
   }
 
   function _getRestPerfData(name) {
-    try { return JSON.parse(localStorage.getItem('restPerf:' + name) || '[]'); } catch(e) { return []; }
+    /* garbage (not an array) reads as no data, so a bad import can't break the stats */
+    try { const a = JSON.parse(localStorage.getItem('restPerf:' + name) || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; }
   }
 
   function _saveRestPerfPoint(name, restSecs, reps, weight) {
@@ -823,26 +1001,16 @@
     return Math.round(qualifying[0].b / 15) * 15;
   }
 
+  // === REST STATS: ONLY BREAKS BETWEEN SETS (item 62, 23 Dec 2026) ===
+  /* Source = restPerf:<exercise> only. A point is saved when you confirm a set right
+     after a rest that started on a set of the SAME exercise, so it covers the breaks
+     from after the first set up to the break before the last set, and the rest is
+     paired with the set that followed it (the set it prepared you for).
+     The old extra source (restSecs on saved sets) is no longer used here: it paired a
+     rest with the set BEFORE it, counted the walk to the next exercise as a rest, and
+     counted stopwatch rests twice (they are in restPerf too). */
   function _calcOptimalRestRec(name) {
-    /* Harvest from full workout history (covers stopwatch-recorded rests) */
-    const points = [];
-    for (const w of workouts) {
-      for (const ex of (w.exercises || [])) {
-        if (ex.name !== name) continue;
-        for (const s of (ex.sets || [])) {
-          const rest = s.restSecs != null ? s.restSecs : null;
-          const reps = parseFloat(s.reps) || 0;
-          const kg   = parseFloat(s.kg)   || 0;
-          if (rest == null || rest < 5 || rest > 900 || reps <= 0) continue;
-          points.push({ rest, perf: kg > 0 ? reps * kg : reps });
-        }
-      }
-    }
-    /* Also include live restPerf points (from countdown mid-session saves) */
-    for (const d of _getRestPerfData(name)) {
-      if (d.rest >= 5 && d.rest <= 900 && d.reps > 0)
-        points.push({ rest: d.rest, perf: d.weight > 0 ? d.reps * d.weight : d.reps });
-    }
+    const points = _restStatsPoints(name);
     if (points.length < 2) return null;
 
     const avgOf = arr => arr.reduce((a, v) => a + v, 0) / arr.length;
@@ -875,21 +1043,10 @@
 
   function _restStatsPoints(name) {
     const pts = [];
-    for (const w of workouts) {
-      for (const ex of (w.exercises || [])) {
-        if (ex.name !== name) continue;
-        for (const s of (ex.sets || [])) {
-          const rest = s.restSecs != null ? s.restSecs : null;
-          const reps = parseFloat(s.reps) || 0;
-          const kg   = parseFloat(s.kg)   || 0;
-          if (rest == null || rest < 5 || rest > 900 || reps <= 0) continue;
-          pts.push({ rest, perf: kg > 0 ? reps * kg : reps, reps, kg });
-        }
-      }
-    }
     for (const d of _getRestPerfData(name)) {
-      if (d.rest >= 5 && d.rest <= 900 && d.reps > 0)
-        pts.push({ rest: d.rest, perf: d.weight > 0 ? d.reps * d.weight : d.reps, reps: d.reps, kg: d.weight });
+      const rest = parseFloat(d && d.rest), reps = parseFloat(d && d.reps) || 0, kg = parseFloat(d && d.weight) || 0;
+      if (rest >= 5 && rest <= 900 && reps > 0)
+        pts.push({ rest, perf: kg > 0 ? reps * kg : reps, reps, kg });
     }
     return pts;
   }
@@ -1026,6 +1183,7 @@
   function _restStopAll() {
     if (_sw) _swStop();          /* records elapsed time on the set row first */
     _restClear();
+    _lastCompletedRest = null;   /* a break never carries into the next workout */
     document.getElementById('rest-card')?.remove();
   }
 
@@ -1071,7 +1229,7 @@
     const remaining = _restRemainingSecs();
     const newSecs = Math.max(15, remaining + delta);
     _rest.endsAt = Date.now() + newSecs * 1000;
-    if (delta > 0) _rest.totalSecs += delta;
+    _rest.totalSecs += (newSecs - remaining);   /* −15 s shortens the recorded rest too (item 62) */
     localStorage.setItem('activeRest', JSON.stringify({ endsAt: _rest.endsAt, totalSecs: _rest.totalSecs, exId: _rest.exId, exName: _rest.exName }));
     _restUpdateLabel();
   }
@@ -1133,8 +1291,76 @@
 
   function _swUpdateLabel() {
     if (!_sw) return;
+    const secs = _swElapsedSecs();
     const el = document.getElementById('rest-card-countdown');
-    if (el) el.textContent = _fmtSecs(_swElapsedSecs());
+    if (el) el.textContent = _fmtSecs(secs);
+    _swCheckAlert(secs);
+  }
+
+  // === REST STOPWATCH AUDIO ALERT (Joel, 23 Dec 2026) ===
+  /* Setting "restStopwatchAlert" = seconds (0 / missing = off). When the rest
+     stopwatch reaches it, a short double beep plays once per rest. No voice, no vibration.
+     Music keeps playing: the page's audio is set to the mixable "ambient" mode (same
+     trick as the warm-up voice, item 30) and one AudioContext is kept open for the
+     whole app session instead of being created/closed per beep (that churn is what
+     used to pause music). Note: ambient audio follows the iPhone silent switch. */
+  function _getRestSwAlert() { const n = parseInt(localStorage.getItem('restStopwatchAlert') || '0', 10); return (n > 0 && n <= 3600) ? n : 0; }   /* garbage, negative or huge = off */
+  function _setRestSwAlert(secs) { localStorage.setItem('restStopwatchAlert', String(parseInt(secs, 10) || 0)); }
+  let _restBeepCtx = null;
+  function _restBeepContext() {
+    try {
+      _warmupAudioMix(true);
+      if (!_restBeepCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        _restBeepCtx = new AC();
+      }
+      if (_restBeepCtx.state === 'suspended') _restBeepCtx.resume();
+      return _restBeepCtx;
+    } catch (e) { return null; }
+  }
+  /* iPhone only lets a page play sound later if audio was started during a tap:
+     called from the ✓ tap that starts the stopwatch. */
+  function _primeRestSpeech() {
+    if (!_getRestSwAlert()) return;
+    const ctx = _restBeepContext();
+    if (!ctx) return;
+    try {   /* a silent blip unlocks the context */
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, 22050);
+      src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+  }
+  function _restBeep() {
+    const ctx = _restBeepContext();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.05;
+    [0, 0.22].forEach(off => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 880;
+      g.gain.setValueAtTime(0, t0 + off);
+      g.gain.linearRampToValueAtTime(0.35, t0 + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + off + 0.16);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0 + off); osc.stop(t0 + off + 0.18);
+    });
+  }
+  function _swCheckAlert(secs) {
+    const target = _getRestSwAlert();
+    if (!_sw || !target || _sw.alerted) return;
+    if (secs >= target) {
+      _sw.alerted = true;
+      /* stay silent for stale alerts when the app is reopened long after */
+      if (secs - target <= 5) { try { _restBeep(); } catch (e) {} }
+    }
+  }
+
+  // === REST STATS: KEEP A BREAK ENDED WITH "STOP" (item 62) ===
+  /* Stop on the stopwatch remembers the break, so the next confirmed set of the
+     same exercise still records it (stopwatch is the default mode). */
+  function _swStopByUser() {
+    if (_sw) _lastCompletedRest = { exId: _sw.exId, secs: _swElapsedSecs() };
+    _swStop();
   }
 
   function _swStop() {
@@ -1153,6 +1379,7 @@
   }
 
   function _swStart(exId, exName, setRow, btn) {
+    _primeRestSpeech();
     _swStop();
     _restClear();
     const existing = document.getElementById('rest-card');
@@ -1166,7 +1393,7 @@
     rc.innerHTML = `<div class="rest-card-top">
       <span class="rest-card-lbl">Rest</span>
       <span id="rest-card-countdown">0:00</span>
-      <button class="rest-card-skip" onclick="_swStop()">Stop</button>
+      <button class="rest-card-skip" onclick="_swStopByUser()">Stop</button>
     </div>`;
 
     _restMount(rc);
@@ -1191,7 +1418,7 @@
     rc.innerHTML = `<div class="rest-card-top">
       <span class="rest-card-lbl">Rest</span>
       <span id="rest-card-countdown">0:00</span>
-      <button class="rest-card-skip" onclick="_swStop()">Stop</button>
+      <button class="rest-card-skip" onclick="_swStopByUser()">Stop</button>
     </div>`;
     _restMount(rc);
 
@@ -1212,7 +1439,7 @@
     }
     /* ── Record perf data for previous countdown rest ──────── */
     const exCard = document.getElementById(exId);
-    const exName = exCard?.querySelector('.exercise-head input')?.value || '';
+    const exName = (exCard?.querySelector('.exercise-head input')?.value || '').trim();   /* same name the stats read */
     let restTaken = null;
     if (_rest && _rest.exId === exId) {
       restTaken = _rest.totalSecs - _restRemainingSecs();
@@ -1322,6 +1549,7 @@
   }
 
   function _wsFinish() {
+    _journeyFinishWarning();   /* item 65: warn about unfinished journey exercises */
     document.getElementById('workout-sheet-main').style.display = 'none';
     document.getElementById('workout-sheet-finish').style.display = '';
   }
@@ -1438,7 +1666,7 @@
       s + (ex.sets || []).filter(st => (parseFloat(st.reps) || 0) > 0 || (parseFloat(st.kg) || 0) > 0).length, 0);
     const totalInt = (w.exercises || []).reduce((s, ex) =>
       s + (ex.sets || []).reduce((ss, st) =>
-        ss + calcSetIntensity(ex.name, parseFloat(st.reps) || 0, parseFloat(st.kg) || 0), 0), 0);
+        ss + calcSetIntensity(ex.name, parseFloat(st.reps) || 0, parseFloat(st.kg) || 0, w.date), 0), 0);
     const intStr = totalInt > 0 ? fmtInt(totalInt) : '—';
 
     /* total volume: kg × reps, only for sets where kg was explicitly entered */
@@ -1624,6 +1852,8 @@
           done: isDone || undefined,
           confirmedKg:   isDone ? (row.dataset.confirmedKg   || '') : undefined,
           confirmedReps: isDone ? (row.dataset.confirmedReps || '') : undefined,
+          pf: (!isDone && (inputs[0]?.dataset.prefilled || inputs[1]?.dataset.prefilled))
+                ? [!!inputs[0]?.dataset.prefilled, !!inputs[1]?.dataset.prefilled] : undefined,   /* still a grey suggestion */
           restSecs,
         });
       });
@@ -1751,8 +1981,18 @@
           row.dataset.confirmedReps = setData.confirmedReps ?? setData.reps ?? '';
           if (setData.restSecs != null) row.dataset.restSecs = String(setData.restSecs);
         }
+        /* a value that was still a grey suggestion when the app closed stays a suggestion */
+        if (!setData.done && Array.isArray(setData.pf)) {
+          const _pIns = row.querySelectorAll('.set-input');
+          setData.pf.forEach((isPf, k) => { if (isPf && _pIns[k] && _pIns[k].value) _markPrefill(_pIns[k], _pIns[k].value); });
+        }
         row.querySelectorAll('.set-input').forEach(inp => {
-          inp.addEventListener('input', () => { updateExIntensity(id); updateGhostHint(id); persistActiveWorkout(); _applySetStates(id); });
+          inp.addEventListener('focus', () => { if (inp.dataset.prefilled) inp.select(); });
+          inp.addEventListener('input', () => {
+            inp.classList.remove('set-input-prefill'); delete inp.dataset.prefilled; _clearPrefillStyle(inp);
+            _updateLogBtnState(row);
+            updateExIntensity(id); updateGhostHint(id); persistActiveWorkout(); _applySetStates(id);
+          });
         });
       });
       updateExIntensity(id);
@@ -1807,24 +2047,27 @@
   }
 
   // === SET IMPROVEMENT INDICATOR ===
-  /* Compare a confirmed set to the same set number from the most recent session
-     with the same plan. Plan sessions only; returns '' when nothing to show. */
+  // === SET VS LAST TIME (Joel, 23 Dec 2026) ===
+  /* Compare a set to the same set number from the last training of this
+     exercise (any workout, plan or not). Shown live while typing reps and
+     after confirming. Returns '' when nothing to compare. */
   function _setImproveHTML(exName, setIndex, curReps, curKg) {
-    if (!activePlanData || !activePlanData.planName) return '';   /* plan sessions only */
-    const plan = activePlanData.planName;
-    let prevSet = null;
-    for (const w of workouts) {                   /* workouts is newest-first */
-      if (w.planName !== plan) continue;
-      const ex = (w.exercises || []).find(e => (e.name || '').trim() === exName);
-      if (!ex) continue;
-      const ps = (ex.sets || [])[setIndex];
-      if (ps) { prevSet = ps; break; }
-    }
+    if (!exName || !(parseFloat(curReps) > 0)) return '';
+    const last = _getLastSessionSets(exName);
+    const prevSet = last && last[setIndex];
     if (!prevSet) return '';
     const pReps = parseFloat(prevSet.reps) || 0, pKg = parseFloat(prevSet.kg) || 0;
-    const cur  = calcSetIntensity(exName, curReps, curKg);
-    const prev = calcSetIntensity(exName, pReps, pKg);
-    if (!(prev > 0)) return '';                 /* can't compute % without previous intensity */
+    /* total work = weight × reps (or × seconds). Bodyweight exercises count
+       your bodyweight + added kg. Same weight → pure reps change (10 → 14 = +40%);
+       more weight with the same reps also counts (60 kg → 66 kg × 10 = +10%).
+       Gym sets logged without kg fall back to reps only. */
+    const meta = getExMeta(exName);
+    const cKg = parseFloat(curKg) || 0;
+    const noKg = meta.type === 'w' && (!cKg || !pKg);
+    const work = (r, kg) => noKg ? r : r * _effortLoad(meta, kg);
+    const cur  = work(parseFloat(curReps) || 0, cKg);
+    const prev = work(pReps, pKg);
+    if (!(prev > 0)) return '';                 /* can't compute % without previous performance */
     const pct = Math.round(((cur - prev) / prev) * 100);
     let txt, color;
     if (pct > 0)      { txt = '+' + pct + '%'; color = '#34C759'; }
@@ -1837,14 +2080,14 @@
      exists between the ⚡ intensity cell and the ✓ button (so nothing shifts
      and % never overlaps ✓). */
   function _layoutSetRow(row) {
-    row.style.gridTemplateColumns = '32px 1fr 1fr 48px 44px 32px 32px';
+    row.style.gridTemplateColumns = 'var(--set-cols)';
     const badge = row.querySelector('.set-intensity-badge');
     if (badge) { badge.style.textAlign = 'right'; badge.style.color = '#A18BFF'; }
     let imp = row.querySelector('.set-improve-col');
     if (!imp && badge) {
       imp = document.createElement('span');
       imp.className = 'set-improve-col';
-      imp.style.cssText = 'min-width:44px;text-align:left;font-size:11px;font-weight:700;';
+      imp.style.cssText = 'min-width:0;overflow:hidden;white-space:nowrap;text-align:left;font-size:11px;font-weight:700;';
       badge.insertAdjacentElement('afterend', imp);
     }
     return imp;
@@ -1856,11 +2099,14 @@
     /* Align the column header with the 7-column set-row grid (SET·KG·REPS·⚡ only) */
     const header = card.querySelector('.sets-col-header');
     if (header) {
-      header.style.gridTemplateColumns = '32px 1fr 1fr 48px 44px 32px 32px';
+      header.style.gridTemplateColumns = 'var(--set-cols)';
       while (header.children.length < 7) header.appendChild(document.createElement('span'));
     }
     const name = (card.querySelector('.exercise-head input[type="text"]')?.value || '').trim();
     let total  = 0;
+    /* confirmed sets of this exercise today: the effort reference when today beats your history */
+    const doneSets = [...card.querySelectorAll('.sets-body .set-row.set-done')].map(r => ({
+      reps: parseFloat(r.dataset.confirmedReps) || 0, kg: parseFloat(r.dataset.confirmedKg) || 0 }));
     card.querySelectorAll('.sets-body .set-row').forEach((row, setIndex) => {
       const ins    = row.querySelectorAll('.set-input');
       const isDone = row.classList.contains('set-done');
@@ -1869,15 +2115,18 @@
                           : (parseFloat(ins[0]?.value)             || 0);
       const reps = isDone ? (parseFloat(row.dataset.confirmedReps) || 0)
                           : (parseFloat(ins[1]?.value)             || 0);
-      const v = calcSetIntensity(name, reps, kg);
+      const v = calcSetIntensity(name, reps, kg, undefined, doneSets);
       if (isDone) total += v;   /* only confirmed sets count toward the exercise total */
       const badge = row.querySelector('.set-intensity-badge');
       const impCol = _layoutSetRow(row);
       if (badge) badge.textContent = v > 0 ? fmtInt(v) : '';
-      if (impCol) impCol.innerHTML = isDone ? _setImproveHTML(name, setIndex, reps, kg) : '';
+      /* open sets: compare as soon as reps are typed (not while reps are only a grey suggestion) */
+      const typedReps = ins[1] && ins[1].dataset.prefilled !== '1' && ins[1].value !== '';
+      if (impCol) impCol.innerHTML = (isDone || typedReps) ? _setImproveHTML(name, setIndex, reps, kg) : '';
     });
     const el = card.querySelector('.ex-intensity-total');
     if (el) el.textContent = total > 0 ? `⚡ ${fmtInt(total)}` : '';
+    _updateJourneyProgress(card);   /* item 65 */
   }
 
   // === KILLER SET ===
@@ -2435,10 +2684,90 @@
     if (!inp || inp.value.trim() === name) return;
     inp.value = name;
     inp.dispatchEvent(new Event('input', { bubbles: true }));   /* refreshes intensity, ghost hint and how-to */
+    /* the open set still shows grey suggestions of the old exercise: replace them with the new exercise's.
+       Values the user typed are left alone. */
+    const _swRows = Array.from(card.querySelectorAll('.sets-body .set-row'));
+    const _swRow = _swRows.find(r => r.classList.contains('set-active'));
+    if (_swRow) {
+      const _swIns = _swRow.querySelectorAll('.set-input');
+      const _allPf = Array.from(_swIns).some(i => i.dataset.prefilled)
+                  && Array.from(_swIns).every(i => !i.value.trim() || i.dataset.prefilled);
+      if (_allPf) {
+        _swIns.forEach(i => { i.value = ''; i.classList.remove('set-input-prefill'); delete i.dataset.prefilled; _clearPrefillStyle(i); });
+        _prefillSetRow(_swRow, _swRows.indexOf(_swRow), name);
+        _updateLogBtnState(_swRow);
+        updateExIntensity(card.id);
+      }
+    }
     _updateRestRec(card.id);
     _swapNoteRefresh(card);
     persistActiveWorkout();
     showToast('Swapped to ' + name);
+  }
+
+  // === JOURNEY PROGRESS DURING THE WORKOUT (item 65) ===
+  /* Same rule as at finish (all planned sets logged, reps total ≥ 80 % of planned),
+     shown live on each journey exercise and as a warning on the Finish sheet, so a
+     forgotten set is noticed before the session silently doesn't count. */
+  function _journeyCardStatus(card) {
+    const plannedSets = Math.max(1, parseInt(card.dataset.plannedSets) || 1);
+    const plannedReps = parseFloat(card.dataset.plannedReps) || 0;
+    let sets = 0, total = 0;
+    card.querySelectorAll('.sets-body .set-row.set-done').forEach(row => {
+      const reps = parseFloat(row.dataset.confirmedReps) || 0;
+      if (reps > 0) { sets++; total += reps; }
+    });
+    const needed = Math.ceil(plannedSets * plannedReps * 0.8 - 1e-9);
+    return { sets, plannedSets, total, needed, ok: sets >= plannedSets && total >= needed };
+  }
+  function _updateJourneyProgress(card) {
+    if (!card || !card.dataset.journeyKey) return;
+    const tag = card.querySelector('.ex-journey-tag');
+    if (!tag) return;
+    let el = card.querySelector('.ex-journey-status');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ex-journey-status';
+      tag.insertAdjacentElement('afterend', el);
+    }
+    const st = _journeyCardStatus(card);
+    el.classList.toggle('ok', st.ok);
+    if (st.ok) el.textContent = '✓ Journey target reached';
+    else if (st.sets < st.plannedSets) el.textContent = `${st.sets} of ${st.plannedSets} sets done for the journey`;
+    else el.textContent = `Reps ${st.total} of ${st.needed} needed for the journey`;
+  }
+  function _journeyFinishWarning() {
+    const box = document.getElementById('ws-journey-warning');
+    if (!box) return;
+    /* same source and matching as _checkJourneySessionsOnFinish, so an exercise removed from the workout is listed too */
+    const cards = [...document.querySelectorAll('#exercise-list .exercise-card')];
+    const open = [];
+    _workoutJourneyAdds.forEach(rec => (rec.exercises || []).forEach(pe => {
+      let sets = 0, total = 0;
+      cards.filter(c => c.dataset.journeyKey === rec.key &&
+        ((c.dataset.plannedName || c.querySelector('.exercise-head input')?.value.trim()) === pe.name))
+        .forEach(c => c.querySelectorAll('.sets-body .set-row.set-done').forEach(row => {
+          const reps = parseFloat(row.dataset.confirmedReps) || 0;
+          if (reps > 0) { sets++; total += reps; }
+        }));
+      const needed = Math.ceil(pe.plannedSets * pe.plannedReps * JOURNEY_COMPLETION_THRESHOLD - 1e-9);
+      if (sets < pe.plannedSets || total < needed) open.push({ name: pe.name, st: { sets, plannedSets: pe.plannedSets, total, needed } });
+    }));
+    if (!open.length) { box.style.display = 'none'; box.textContent = ''; return; }
+    box.style.display = '';
+    box.textContent = '';
+    const head = document.createElement('div');
+    head.className = 'ws-jw-head';
+    head.textContent = '⚠️ The journey session will not count yet';
+    box.appendChild(head);
+    open.forEach(x => {
+      const line = document.createElement('div');
+      line.className = 'ws-jw-line';
+      line.textContent = x.st.sets < x.st.plannedSets
+        ? `${x.name}: ${x.st.sets} of ${x.st.plannedSets} sets`
+        : `${x.name}: ${x.st.total} of ${x.st.needed} reps`;
+      box.appendChild(line);
+    });
   }
 
   // === JOURNEY SESSION INTEGRATION ===
@@ -2621,7 +2950,7 @@
     if (last) {
       const totalIntensity = (last.exercises || []).reduce((sum, ex) =>
         sum + (ex.sets || []).reduce((s2, set) => {
-          const v = calcSetIntensity(ex.name, set.reps, set.kg);
+          const v = calcSetIntensity(ex.name, set.reps, set.kg, last.date);
           return s2 + (isFinite(v) ? v : 0);
         }, 0), 0);
       lastSessionHtml = `

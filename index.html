@@ -162,6 +162,8 @@
     </div>
     <div id="workout-sheet-finish" style="display:none">
       <div class="ws-title">Save and finish this workout?</div>
+      <!-- === JOURNEY PROGRESS: FINISH WARNING (item 65) === -->
+      <div id="ws-journey-warning" class="ws-journey-warning" style="display:none"></div>
       <button class="ws-btn ws-finish" onclick="_doFinishWorkout()">Finish Workout</button>
       <div class="ws-footer">
         <button class="ws-btn ws-cancel" onclick="_wsBack()">Go Back</button>
@@ -253,6 +255,10 @@
     <div id="progress-range-bar" class="progress-range-bar">
       <div class="progress-range-label">Chart Range</div>
       <div class="chart-range-seg" id="progress-range-seg"></div>
+    </div>
+    <!-- === PROGRESS EXERCISE SEARCH (item 57) === -->
+    <div class="prog-search-wrap" id="prog-search-wrap">
+      <input type="search" id="prog-search" class="ex-picker-search prog-search" placeholder="Search exercise" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
     </div>
     <div id="progress-charts"></div>
     <div style="height:1.5rem"></div>
@@ -795,6 +801,19 @@
           <button id="break-mode-cd"  onclick="_setBreakTimerMode('countdown')"  style="flex:1;min-width:0;position:relative;z-index:1;padding:.35rem 0;border:none;border-radius:7px;font-size:.8125rem;font-weight:600;font-family:inherit;cursor:pointer;background:none;transition:color 180ms">Countdown</button>
         </div>
       </div>
+      <!-- === REST STOPWATCH AUDIO ALERT (stepper: Off, 0:30 … 5:00 in 15 s steps) === -->
+      <div id="rest-sw-alert-row" class="settings-row" style="border-top:0.5px solid var(--separator)">
+        <div class="settings-row-icon icon-blue">🔔</div>
+        <div class="settings-row-label" style="flex:1;min-width:0">
+          Rest Alert
+          <div style="font-size:.75rem;color:var(--tertiary);margin-top:.1rem">A short beep when this much rest has passed (music keeps playing)</div>
+        </div>
+        <div class="rest-alert-stepper">
+          <button type="button" id="rest-alert-minus" aria-label="Less rest">−</button>
+          <span id="rest-alert-val">Off</span>
+          <button type="button" id="rest-alert-plus" aria-label="More rest">+</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -918,8 +937,10 @@
 <div id="home-fab-wrap">
   <button id="home-fab" onclick="startWorkout()" aria-label="Start or resume workout">
     <span class="fab-ring" aria-hidden="true"></span>
-    <svg class="fab-ic fab-ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <!-- === START ICON: DUMBBELL (Joel, 23 Dec 2026) === -->
+    <svg class="fab-ic fab-ic-plus" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="10.8" width="10" height="2.4" rx="1.2"/><rect x="4.6" y="6.5" width="3.4" height="11" rx="1.5"/><rect x="16" y="6.5" width="3.4" height="11" rx="1.5"/><rect x="1.4" y="9" width="2.2" height="6" rx="1.1"/><rect x="20.4" y="9" width="2.2" height="6" rx="1.1"/></svg>
     <svg class="fab-ic fab-ic-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+    <span class="fab-time" aria-hidden="true">00:00</span>
   </button>
 </div>
 
@@ -1075,6 +1096,8 @@
     /* Close any floating overlays that could persist across tab switches */
     document.getElementById('warmup-overlay')?.classList.remove('open');
     document.getElementById('start-choice')?.classList.remove('open');
+    // === PROGRESS EXERCISE SEARCH (item 57) ===
+    if (tab !== 'progress') { const _ps = document.getElementById('prog-search'); if (_ps) _ps.value = ''; }   /* search starts empty on each visit */
 
     /* Always show tab bar when viewing a tab */
     const tabBar = document.querySelector('.tab-bar');
@@ -1706,7 +1729,7 @@
       .reduce((total, w) => {
         (w.exercises || []).forEach(ex => {
           (ex.sets || []).forEach(s => {
-            total += calcSetIntensity(ex.name, parseFloat(s.reps) || 0, parseFloat(s.kg) || 0);
+            total += calcSetIntensity(ex.name, parseFloat(s.reps) || 0, parseFloat(s.kg) || 0, w.date);
           });
         });
         return total;
@@ -1933,7 +1956,7 @@
     return _workoutsInWeekOffset(weekOffset).reduce((total, w) => {
       (w.exercises || []).forEach(ex => {
         (ex.sets || []).forEach(s => {
-          total += calcSetIntensity(ex.name, parseFloat(s.reps) || 0, parseFloat(s.kg) || 0);
+          total += calcSetIntensity(ex.name, parseFloat(s.reps) || 0, parseFloat(s.kg) || 0, w.date);
         });
       });
       return total;

@@ -83,7 +83,8 @@ across all segmented controls in the app.
 workouts, plans, exLib, customExMeta, trainingJourneys, xpData,
 badgeData, freqGoal, volumeGoal, exerciseGoal, userBW, userHeight,
 geminiApiKey, warmup*, killerSet*, restTimerEnabled, breakTimerMode,
-ghostMode, restPerf:<exerciseName>. Export/import work on all keys
+ghostMode, restStopwatchAlert, setSwipeTipDone,
+restPerf:<exerciseName>. Export/import work on all keys
 except _TRANSIENT_KEYS in settings.js; they are category-based via
 EXPORT_CATEGORIES in settings.js (add every new key there; unmapped
 keys default to settings). See ARCHITECTURE.md.

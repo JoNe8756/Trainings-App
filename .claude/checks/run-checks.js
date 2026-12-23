@@ -156,6 +156,107 @@ try {
   console.log('feasibility and archive checks OK');
 } catch (e) { fails.push('Feasibility/archive check could not run: ' + e.message); }
 
+section('8. In-progress workout snapshot (pf)');
+try {
+  const wk = read('workouts.js');
+  const persist = slice(wk, '  function persistActiveWorkout()', '  function clearActiveWorkout()');
+  const restore = slice(wk, '  function restoreActiveWorkout()', '    /* Rebuild state */') + slice(wk, '        /* a value that was still a grey suggestion', '        row.querySelectorAll(\'.set-input\').forEach(inp => {');
+  const finish = slice(wk, '  function _doFinishWorkout()', '    // Killer Set: read from compact workout card');
+  ok(/'activeWorkout'/.test(read('settings.js').slice(read('settings.js').indexOf('_TRANSIENT_KEYS = new Set'), read('settings.js').indexOf('_TRANSIENT_KEYS = new Set') + 200)), 'activeWorkout must stay a transient key (never exported or synced)');
+  ok(!/\bpf\b/.test(finish), 'Finishing a workout must not copy the pf flag into saved history');
+  ok(/dataset\.prefilled\) \? '' :/.test(finish) || /prefilled\) \? ''/.test(finish), 'Finish must save an unconfirmed grey suggestion as empty, never as a real value');
+  ok(/pf:\s*\(!isDone/.test(persist), 'pf must only be written for unconfirmed sets');
+  ok(/Array\.isArray\(setData\.pf\)/.test(restore) && /!setData\.done/.test(restore), 'Restore must tolerate snapshots without pf and only apply it to unconfirmed sets');
+  console.log('snapshot pf checks OK');
+} catch (e) { fails.push('Snapshot pf check could not run: ' + e.message); }
+
+section('9. Rest stopwatch alert setting and swipe tip flag');
+try {
+  const wk = read('workouts.js'), st = read('settings.js');
+  const code = slice(wk, '  function _getRestSwAlert()', '  function _setRestSwAlert') +
+    slice(wk, '  function _setRestSwAlert', '  let _restBeepCtx') +
+    slice(wk, '  function _swCheckAlert(secs)', '  function _swStop()');
+  const run = (stored, secs, sw) => {
+    const store = { restStopwatchAlert: stored }; const spoken = [];
+    const f = new Function('localStorage', '_restBeep', '_sw', code + '\nreturn { get:_getRestSwAlert, set:_setRestSwAlert, check:_swCheckAlert, sw:()=>_sw };');
+    const ls = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+    const api = f(ls, () => spoken.push('beep'), sw);
+    return { api, store, spoken };
+  };
+  ['0', null, 'abc', '', '-5', 'NaN', '99999999', '{}'].forEach(v => {
+    const r = run(v === null ? undefined : v, 0, null);
+    if (v === null) delete r.store.restStopwatchAlert;
+    ok(r.api.get() === 0, 'restStopwatchAlert ' + JSON.stringify(v) + ' must read as off (0)');
+  });
+  ok(run('90', 0, null).api.get() === 90 && run('90abc', 0, null).api.get() === 90, 'a valid number of seconds must be read');
+  { const r = run('0', 0, null); r.api.set('abc'); ok(r.store.restStopwatchAlert === '0', 'setting garbage must store 0'); }
+  ok(!/_warmupSpeak\(/.test(slice(wk, '  function _swCheckAlert(secs)', '  function _swStop()')), 'the rest alert must beep, not speak');
+  { const sw = { alerted: false }; const r = run('60', 0, sw); r.api.check(59); r.api.check(60); r.api.check(61); ok(r.spoken.length === 1 && sw.alerted, 'alert must fire exactly once per rest'); }
+  { const sw = { alerted: false }; const r = run('60', 0, sw); r.api.check(300); ok(r.spoken.length === 0 && sw.alerted, 'a stale alert (more than 5 s late) must stay silent'); }
+  { const r = run('60', 0, null); r.api.check(61); ok(r.spoken.length === 0, 'no stopwatch means no alert'); }
+  { const r = run('0', 0, { alerted: false }); r.api.check(500); ok(r.spoken.length === 0, 'alert off means silent'); }
+  ok(/_sw = \{ interval: null, startedAt, exId[^}]*\}/.test(slice(wk, '  function _swRestore()', '  function logSet(')) && !/alerted/.test(slice(wk, '  function _swRestore()', '  function logSet(')), 'a restored stopwatch must be a fresh object without alerted state');
+  ok(/function _swStart[\s\S]{0,80}_primeRestSpeech\(\)/.test(wk), '_swStart must unlock the alert sound');
+  const cat = st.slice(st.indexOf('const EXPORT_CATEGORIES'), st.indexOf('/* Category id for a key'));
+  const settingsCat = cat.slice(cat.indexOf("id: 'settings'"));
+  ['restStopwatchAlert', 'setSwipeTipDone'].forEach(k => {
+    ok(settingsCat.includes("'" + k + "'"), k + ' must be in the settings category of EXPORT_CATEGORIES');
+  });
+  console.log('rest alert and swipe tip checks OK');
+} catch (e) { fails.push('Rest alert check could not run: ' + e.message); }
+
+section('10. Rest stats: only breaks between sets (item 62)');
+try {
+  const wk = read('workouts.js'), ih = read('index.html');
+  const buckets = slice(ih, '  const _REST_BUCKETS = [', '  /* ── Rest stats modal');
+  const code = buckets + slice(wk, '  function _getRestPerfData(name)', '  function _calcOptimalRest(name)') +
+    slice(wk, '  function _calcOptimalRestRec(name)', '  function _fmtRestRec') +
+    slice(wk, '  function _restStatsPoints(name)', '  function _restStatsOpen(name)');
+  const mk = stored => {
+    const store = Object.assign({}, stored);
+    const ls = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+    /* workouts holds old saved sets with restSecs: they must NOT be used any more */
+    const wks = [{ exercises: [{ name: 'Bench', sets: [{ reps: 10, kg: 50, restSecs: 60 }, { reps: 10, kg: 50, restSecs: 60 }, { reps: 10, kg: 50, restSecs: 60 }] }] }];
+    return new Function('localStorage', 'workouts', code + '\nreturn { rec:_calcOptimalRestRec, pts:_restStatsPoints };')(ls, wks);
+  };
+  const pt = (rest, reps, weight) => ({ rest, reps, weight });
+  { const a = mk({}); ok(a.rec('Bench') === null && a.pts('Bench').length === 0, 'saved workouts (restSecs) must not feed the rest stats any more'); }
+  { const a = mk({ 'restPerf:Bench': JSON.stringify([pt(60, 10, 50), pt(90, 10, 50)]) }); ok(a.pts('Bench').length === 2 && a.rec('Bench') !== null, 'two restPerf points must give a recommendation'); }
+  ['not json', '{"a":1}', 'null', '5', '"x"', '[null, 3, "a", {}, {"rest":"abc","reps":5}, {"rest":-1,"reps":5}, {"rest":60}, {"rest":99999,"reps":5}, {"rest":60,"reps":0}]'].forEach(v => {
+    let res; try { const a = mk({ 'restPerf:Bench': v }); res = [a.rec('Bench'), a.pts('Bench').length]; } catch (e) { res = 'threw ' + e.message; }
+    ok(Array.isArray(res) && res[0] === null && res[1] === 0, 'garbage restPerf ' + v.slice(0, 20) + ' must be ignored safely (' + JSON.stringify(res) + ')');
+  });
+  { const a = mk({ 'restPerf:Bench': JSON.stringify([pt('75', '8', '40'), pt(5, 1, 0), pt(900, 1, 0), pt(901, 5, 0)]) }); ok(a.pts('Bench').length === 3, 'numeric strings and 5..900 s limits must be handled'); }
+  { const a = mk({ 'restPerf:Bench ': JSON.stringify([pt(60, 10, 50), pt(90, 10, 50)]) }); ok(a.rec('Bench') === null, 'sanity: a name with a trailing space is a different key'); }
+  /* stats must read nothing but restPerf */
+  ok(!/restSecs|workouts/.test(slice(wk, '  function _calcOptimalRestRec(name)', '  function _fmtRestRec') + slice(wk, '  function _restStatsPoints(name)', '  function _restStatsOpen(name)')), 'rest stats must only read restPerf points, not saved workouts');
+  const st10 = read('settings.js');
+  ok(/prefixes:\s*\['restPerf:'\]/.test(st10), 'restPerf:<name> keys must stay in an export category (prefix restPerf:)');
+  /* the point is saved under the SAME (trimmed) name the library / exercise card reads with */
+  ok(/const exName = [^\n]*\.trim\(\)/.test(slice(wk, '  function logSet(', '/* ── Confirm the set')), 'logSet must save restPerf under the trimmed exercise name (readers use the trimmed name)');
+  /* pressing Stop on the stopwatch must still let the next confirmed set record that break */
+  {
+    const sw = slice(wk, '  function _swStart(', '  function _swRestore()');
+    const call = (sw.match(/onclick="(_swStop(?:ByUser)?\([^)]*\))"/) || [])[1];
+    const body = slice(wk, '  function _swElapsedSecs()', '  function _swUpdateLabel()') + slice(wk, '  function _swStopByUser()', '  function _swStart(');
+    if (!call) fails.push('Could not find the stopwatch Stop button');
+    else {
+      const env = new Function('localStorage', 'document', 'Date2', 'let _lastCompletedRest = null; let _sw = { interval: null, startedAt: Date.now() - 45000, exId: "ex1", exName: "Bench", setRow: null, btn: null };\n' + body + '\n' + call + ';\nreturn _lastCompletedRest;')(
+        { removeItem() {} }, { getElementById: () => null }, null);
+      ok(env && env.exId === 'ex1' && env.secs >= 44 && env.secs <= 46, 'pressing Stop on the stopwatch must keep the break (about 45 s) so the next confirmed set of that exercise saves it');
+    }
+  }
+  /* shortening the countdown (-15 s) must not make the recorded rest longer than it really was */
+  {
+    const body = slice(wk, '  function _restRemainingSecs()', '  function _restUpdateLabel()') + slice(wk, '  function _restAdjust(delta)', '  function _restRestore()');
+    const f = new Function('localStorage', 'let _restUpdateLabel = () => {}; let _rest = { endsAt: Date.now() + 90000, totalSecs: 90, exId: "e", exName: "x" };\n' + body +
+      '\n_restAdjust(-15); const el1 = _rest.totalSecs - _restRemainingSecs(); _restAdjust(15); const el2 = _rest.totalSecs - _restRemainingSecs(); return [el1, el2];');
+    const [e1, e2] = f({ setItem() {} });
+    ok(e1 === 0 && e2 === 0, 'adjusting the countdown by -15 / +15 s must not change the elapsed rest that is recorded (got ' + e1 + ' and ' + e2 + ' s instead of 0)');
+  }
+  console.log('rest stats checks done');
+} catch (e) { fails.push('Rest stats check could not run: ' + e.message); }
+
 /* result */
 console.log('\n' + '-'.repeat(40));
 warns.forEach(w => console.log('WARN  ' + w));

@@ -5,6 +5,7 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 ## A. VERIFY FIRST (built or written, result not confirmed)
 17. Plan archive and journey archive: deleting a plan or a journey moves it to an archive (row at the bottom of the Plans and Journeys lists) where it can be restored or deleted for good. New keys plansArchive and journeysArchive, mapped in EXPORT_CATEGORIES (library.js, settings.js). Built and pushed 18 Nov 2026. Joel to test.
 51. Coach's assessment: the AI (Gemini generation and the export guide / import) says whether the goal is reachable with the chosen weeks, days, duration and level; shown as a card in the journey and as a heads-up after creation. Stored in journey.feasibility (library.js, journey-exchange.js). Built and pushed 18 Nov 2026. Joel to test.
+54. New ⚡ effort score and Strength line (built 23 Dec 2026, Joel tests over the next trainings). ⚡ per set is 0–10 = how close to your own limit in that exercise (best before or within that training, last 180 days; Epley estimated max for reps, load × seconds for holds; the better of share-of-possible-reps^0.7 and 1 − reps-left/10; first time with nothing to compare = 6). A training's ⚡ = sum of its sets, so gym and calisthenics trainings are comparable. The per-set "+x%" now compares strength. Progress chart per exercise: default view is a Strength line (average of the 3 best sets per training: estimated max kg for gym, reps at bodyweight for bodyweight exercises, seconds for holds; week/month buckets show the strongest training), tap for ⚡. Files: workouts.js, progress.js, history.js, index.html, library.js, tests.html (113 tests pass). Open points: the Weekly Volume goal target is still on the old scale (Joel sets a new one; offer default ~300 and steps of 10); bucket = strongest vs average (Joel to decide).
 6. Mac copy on localhost:8000 is old. When syncing it, log in with the private account and choose "Cloud" for all categories (the phone chose "This device"). Tell Joel first before doing this.
 
 ## B. DECISIONS PENDING
@@ -12,9 +13,6 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 
 ## C. NEXT FEATURES (in this order; prioritised 18 Nov 2026: bugs first, then what Joel feels in every workout, then quick wins, then engagement, then bigger features, last what is blocked)
 Bugs and fixes from Joel's notes (added 21 Dec 2026, not yet prioritised; bugs go before features):
-- 52. Bug: no new set can be added while the break timer is running and more than 3 sets are already recorded. The page also seems not scrollable the first time.
-- 53. Bug: the top part of the workout screen does not look good during a training, and the Swap button is not fixed in place (visible on the exercise card, e.g. Muscle-ups with the journey focus line and Swap chip). Screenshot in Joel's notes: the Muscle-ups card shows the exercise name at the top with an info icon and a close (x) icon, then the journey focus line in italics ("12-week bar muscle-up capacity (10 to 13 unbroken) with muscle growth"), then a small blue "Swap" chip on its own row, then "Optimal rest: ~1m 45s", then the table header SET / KG / REPS / lightning icon, then set 1 highlighted (reps 6, energy score 48, green tick, grey x) and the greyed-out sets 2 and 3 below. The top block looks crowded: the title row, focus line, Swap chip and rest line are stacked loosely, and the Swap chip floats instead of being fixed in a clear place.
-- 54. Additional weight counts too much towards the energy score (intensity calculation; run data-tester after the change).
 - 55. When an exercise of a journey is swapped or adjusted, its planned reps should adjust too.
 
 Ordered list:
@@ -32,7 +30,6 @@ Ordered list:
 
 New features from Joel's notes (added 21 Dec 2026, not yet prioritised; Joel decides the order):
 - 56. Journey creator, goal-only option: Joel gives only the goal and the trainings per week, and the app builds a journey with a realistic duration to reach the goal. It should behave like a realistic personal trainer based on the user's current state. (Related to 51 coach's assessment and 36.)
-- 57. Search for an exercise in the History tab.
 - 58. PR calculation should include weight, not only reps (calculation change; run data-tester).
 - 59. Show counters somewhere: how many of my own trainings, journey trainings and journeys I have done.
 - 60. Exercises where each side is trained alone: logging allows reps for the left and the right side separately, and the app takes this into account when counting reps. (Merges two notes. Touches stored set data, so tell Joel first before changing keys or export.)
@@ -61,6 +58,7 @@ New features from Joel's notes (added 21 Dec 2026, not yet prioritised; Joel dec
 28. Older ideas, unscheduled: general goal setting beyond frequency, intensity streaks, level-up skill progression prompts, weekly hardest set spotlight, monthly collapsible history folders, warm-up vs working set distinction for PR calculations
 
 ## F. DONE (do not re-suggest)
+- 57. Exercise search, on the Progress tab instead of History (Joel tested 23 Dec 2026)
 - Smart rest timer, rest stats, post-workout summary, seconds-based intensity, file split
 - XP and levels, journey completion rules, manual completion, peek at future sessions, duration display, goal exercise guarantee, journey test sessions and looser variety, 5-training gate
 - Summary redesign (XP hero card, journeys, goals, compact highlights and last training), per-journey accent colors, reusable stacked cards for journeys and goals (stack.js), journey cards with full text and no AI badge, "Session logged" pill removed, journey back navigation returns to Summary
@@ -90,6 +88,8 @@ New features from Joel's notes (added 21 Dec 2026, not yet prioritised; Joel dec
 - Swap an exercise in a journey training (item 38, 18 Nov 2026): only similar alternatives (same category, same reps/seconds type, within one difficulty level), only before a set is logged, journey keeps counting against the planned exercise; the exercise name on journey cards is read-only
 - Music while the app speaks (items 30 and 47, confirmed by Joel 21 Dec 2026 after his last training): the third attempt (ambient audio mode set once for the whole warm-up, no per-cue audio changes) works on iPhone. Joel's words: "somehow working", so if the music stops again in some situation, reopen as a new item with the exact situation. The fallback (a 'Spoken cues' on/off switch in Settings) was not needed.
 - Ironleaf rebrand (tested by Joel 21 Dec 2026): new name and leaf logo; startup animation (item 63) where the logo and background fade and the Summary turns from blurred to sharp; the whole app always dark with violet accents (#8B6CFF; deeper #7B5CF0 for fills with small white text, lighter #A18BFF for small text) and green kept only for success; small Ironleaf wordmark in the Summary header
+- Tidier set card header (item 53, tested by Joel 23 Dec 2026): exercise name as plain bold text without the grey box, journey focus line and Swap button on one row with Swap pinned right, same inset as the sets table, one separator line above the table
+- Add Set reachable while the rest timer runs (item 52, tested by Joel 23 Dec 2026): the workout screen gets extra bottom room while the timer shows (countdown 215px, stopwatch 150px), so Add Set scrolls clear above the timer; the room eases away when the timer ends
 - Bottom navigation redesign (item 61, tested by Joel 21 Dec 2026): five slots with a raised round + button in the middle ("Start"), which becomes a pulsing "Resume" button while a training runs; the active tab is violet with a short line sliding along the top edge of the bar instead of a bubble; the resume banner, rest timer card and toasts sit above the button
 - Descoped by Joel, do not re-suggest: milestone messages (16), post-workout feedback prompt (18), time since last training (42), badge-earned hint (41, already covered by the post-workout summary)
 - Verified by Joel (15 Nov 2026): weekly goal XP check, bottom nav 6px shift, hold exercises showing seconds instead of reps, sync decision sheet inside the app container, Gemini 5xx retry and model fallback

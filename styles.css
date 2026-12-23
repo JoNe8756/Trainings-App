@@ -874,6 +874,8 @@
       min-width: 0;
       transition: background .12s;
     }
+    /* === SET INPUTS: NO TRUNCATED NUMBERS === */
+    .set-row .set-input { padding-left: 0.125rem; padding-right: 0.125rem; }
     .set-input:focus { background: var(--fill-focus); }
     .set-input::placeholder { color: var(--tertiary); }
     .set-input.set-input-prefill { color: #5AC8FA; -webkit-text-fill-color: #5AC8FA; }
@@ -5496,7 +5498,7 @@
     #resume-banner { min-height: 44px; box-sizing: border-box; }
     #resume-banner-label { font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     #resume-banner-timer { flex-shrink: 0; }
-    body.has-resume-banner #rest-card { bottom: calc(env(safe-area-inset-bottom, 0px) + 204px); }
+    body:not(.nav-hidden) #rest-card { bottom: calc(env(safe-area-inset-bottom, 0px) + 148px); }   /* minimised workout: just above the raised centre button (its top edge incl. dark ring is env + 135px) */
 
     /* === REST CARD MOVES SMOOTHLY === */
     /* Switching between the workout screen and the minimised view changes where the rest card sits
@@ -5516,13 +5518,13 @@
     .rest-adj-pill { font-size: 1rem; padding: 0.5rem 1.375rem; }
     .rest-card-hint { font-size: 0.875rem; }
     /* minimised workout (banner visible): same compact size as before */
-    body.has-resume-banner #rest-card { padding: 0.75rem 1rem 0.625rem; bottom: calc(env(safe-area-inset-bottom, 0px) + 204px); }
-    body.has-resume-banner #rest-card-countdown { font-size: 1.625rem; line-height: 1.2; }
-    body.has-resume-banner .rest-card-lbl { font-size: 0.8125rem; }
-    body.has-resume-banner .rest-card-skip { font-size: 0.875rem; font-weight: 500; color: var(--tertiary); padding: 0.25rem 0; }
-    body.has-resume-banner .rest-card-bar-wrap { height: 3px; margin: 0.5rem 0; }
-    body.has-resume-banner .rest-adj-pill { font-size: 0.8125rem; padding: 0.3rem 1rem; }
-    body.has-resume-banner .rest-card-hint { font-size: 0.75rem; }
+    body:not(.nav-hidden) #rest-card { padding: 0.75rem 1rem 0.625rem; bottom: calc(env(safe-area-inset-bottom, 0px) + 148px); }
+    body:not(.nav-hidden) #rest-card-countdown { font-size: 1.625rem; line-height: 1.2; }
+    body:not(.nav-hidden) .rest-card-lbl { font-size: 0.8125rem; }
+    body:not(.nav-hidden) .rest-card-skip { font-size: 0.875rem; font-weight: 500; color: var(--tertiary); padding: 0.25rem 0; }
+    body:not(.nav-hidden) .rest-card-bar-wrap { height: 3px; margin: 0.5rem 0; }
+    body:not(.nav-hidden) .rest-adj-pill { font-size: 0.8125rem; padding: 0.3rem 1rem; }
+    body:not(.nav-hidden) .rest-card-hint { font-size: 0.75rem; }
 
     /* === REST CARD: MOVE, SHRINK AND GROW SMOOTHLY === */
     /* Every size property of the card and its parts animates with the same curve as the move, so going
@@ -5676,7 +5678,8 @@ body.workout-running .tab-spacer-resume { display: block; }
   left: 50%;
   transform: translateX(-50%);
   /* bar bottom is env + 44px, bar top env + 100px. The button bottom sits 26px above the bar bottom so the dark ring (5px)
-     clears the "Start"/"Resume" label under it; the button centre is on the bar's top edge */
+     clears the tab labels beside it (no "Start" label any more); the button centre is on the bar's top edge. Do not lower it:
+     at 320px the ring would run into the Progress / History labels */
   bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
   width: 60px;
   height: 60px;
@@ -5749,3 +5752,217 @@ body.has-resume-banner #home-screen .scroll-area { padding-bottom: calc(env(safe
    (workout sheet 200, wizard overlays 300, Settings panels 800/810, warm-up 850, journey overlays 99999+),
    so those always cover it like they cover the bar. It was 1001 and showed on top of them. */
 #home-fab-wrap { z-index: 101; }
+
+/* === WORKOUT: ROOM FOR THE REST TIMER (item 52) ===
+   While the big rest timer is showing on the workout screen it covers the lower part of the screen (it sits
+   about 104px above the bottom and is about 190px tall). With 4+ sets the "Add Set" button ended up under it,
+   and the page often did not scroll because the content was not taller than the screen.
+   Extra bottom room while the timer is active lets the user scroll "Add Set" above the timer. */
+body.nav-hidden:has(#rest-card.active) #workout-scroll {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 150px) !important;   /* stopwatch card: about 80px tall; about 20px gap above it */
+}
+body.nav-hidden:has(#rest-card.active .rest-card-adj) #workout-scroll {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 215px) !important;   /* countdown card: about 140px tall; leaves about 20px gap above it (Joel found 320px too much) */
+}
+/* the extra room eases away when the timer ends, so the page does not jump */
+#workout-scroll { transition: padding-bottom 300ms ease; }
+@media (prefers-reduced-motion: reduce) { #workout-scroll { transition: none; } }
+
+/* === EXERCISE CARD HEADER (item 53) ===
+   Cleaner top of the set-tracking card: the exercise name is plain bold text (no grey input box), the journey
+   focus line and the Swap button share one row with the same 16px inset as everything else (Swap pinned right,
+   no longer stuck to the card's left edge), the rest hint sits under it, and one thin line separates the header
+   from the sets table. */
+.exercise-head { border-bottom: none; padding: 1rem 1rem 0.375rem; }
+.exercise-head input[type="text"] {
+  background: transparent !important;
+  font-size: 1.125rem;
+  font-weight: 700;
+  padding: 0;
+  border-radius: 0;
+}
+.exercise-head input[type="text"]:not([readonly]):focus { box-shadow: inset 0 -1.5px 0 var(--blue); }  /* editable name: violet underline while typing */
+.ex-journey-tag {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 0 1rem 0.125rem;
+  font-style: normal;
+}
+.ex-journey-name {
+  font-size: 12px;
+  font-style: italic;
+  color: #8E8E93;
+  line-height: 1.35;
+  min-width: 0;
+}
+.ex-swap-btn { grid-column: 2; grid-row: 1; padding: 6px 14px; font-size: 13px; }
+.ex-swap-note { grid-column: 1 / -1; }
+.ex-swap-note:empty { display: none; }
+.ex-rest-rec { padding: 0.375rem 1rem 0.5rem; font-size: 0.8125rem; }
+.exercise-card .sets-table { border-top: 0.5px solid var(--separator); margin-top: 0.25rem; }
+
+/* === EXERCISE CARD HEADER: review fixes (item 53) ===
+   - Killer Set badge gets the same 16px inset (it sat on the card's left edge), the name row sits closer under it.
+   - Swap: a little room above so it is not squeezed against the remove (x) button, and a larger invisible tap
+     zone that grows sideways and downwards only (never up towards the remove button).
+   - Very long focus lines without spaces wrap instead of pushing Swap out of the card.
+   - At 360px and narrower the sets table uses 12px side padding, so the header uses 12px too (keeps one left edge). */
+.ex-killer-tag { margin: 0.75rem 1rem 0; }
+.ex-killer-tag + .exercise-head { padding-top: 0.5rem; }
+.ex-journey-tag { padding-top: 0.25rem; }
+.ex-journey-name { overflow-wrap: anywhere; }
+.ex-swap-btn { position: relative; }
+.ex-swap-btn::after { content: ""; position: absolute; top: -2px; right: -8px; bottom: -10px; left: -8px; }
+@media (max-width: 360px) {
+  .exercise-head { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .ex-journey-tag, .ex-rest-rec { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .ex-killer-tag { margin-left: 0.75rem; margin-right: 0.75rem; }
+}
+
+/* === SET ROW COLUMNS: ROOMY KG/REPS INPUTS, NO OVERLAP (review) ===
+   One shared column list for the set rows and their header (workouts.js sets grid-template-columns to
+   var(--set-cols); the older media-query grids lose against that inline style, so they are not used any more).
+   Columns: set number | kg | reps | ⚡ | % vs last time | tick | delete.
+   Tight 4px gaps give the kg/reps boxes about 56px at 375px (about 42px at 320px). The tick button now stays
+   inside its own column (it used to reach 22px to the left over the % text). The header gets the same 6px side
+   padding as the rows so SET / KG / REPS / ⚡ line up with their columns. */
+:root { --set-cols: 28px minmax(0, 1fr) minmax(0, 1fr) 30px 38px 40px 28px; }
+@media (max-width: 360px) { :root { --set-cols: 28px minmax(0, 1fr) minmax(0, 1fr) 26px 32px 38px 28px; } }
+.sets-col-header, .set-row { column-gap: 4px; }
+.sets-col-header { padding-left: 0.375rem; padding-right: 0.375rem; }
+.set-row .btn-log-set { width: calc(100% - 4px); margin: 0 4px 0 0; }   /* 4px air before the delete button */
+.set-row .btn-log-set::before { left: -2px; }
+.set-row .set-intensity-badge, .set-row .set-improve-col { min-width: 0; }
+
+/* === SWIPE LEFT TO DELETE A SET (replaces the ✕ button) ===
+   The ✕ is hidden; its column becomes 0 so kg/reps/% get the room.
+   While a row is dragged left, a red "Delete" label shows in the freed space. */
+:root { --set-cols: 28px minmax(0, 1fr) minmax(0, 1fr) 30px 44px 44px 0px; }
+@media (max-width: 360px) { :root { --set-cols: 26px minmax(0, 1fr) minmax(0, 1fr) 26px 38px 40px 0px; } }
+.set-row .btn-delete-set { display: none; }
+.set-row .btn-log-set { width: 100%; margin: 0; }
+.sets-body { overflow-x: hidden; overflow-x: clip; }   /* "hidden" is the fallback for older Safari */
+.sets-body .set-row { position: relative; touch-action: pan-y; }
+.sets-body .set-row::after {
+  content: 'Delete'; position: absolute; top: 0; bottom: 0; left: 100%;
+  width: 110px; box-sizing: border-box; padding-left: 14px; display: flex; align-items: center; justify-content: flex-start;   /* text left-aligned so it is fully visible by the 70px threshold */
+  background: #3A1A1C; color: #FF6961; font-size: 13px; font-weight: 700;
+  border-radius: 0 .625rem .625rem 0; opacity: 0; pointer-events: none;
+}
+.sets-body .set-row.set-swiping::after { opacity: 1; }
+.sets-body .set-row.set-swipe-armed::after { background: #FF3B30; color: #fff; }
+.sets-body .set-row.set-swiping { user-select: none; -webkit-user-select: none; }
+
+/* === SWIPE TIP (shown once) === */
+.set-swipe-tip {
+  margin: .375rem .375rem 0; padding: .5rem .75rem; border-radius: .625rem;
+  background: rgba(139,108,255,.14); color: var(--accent-text, #A18BFF);
+  font-size: .8125rem; font-weight: 600; cursor: pointer;
+  transition: opacity 250ms ease;
+  flex-shrink: 0;   /* the exercise card is a height-limited flex column: never squash the tip to 0 */
+}
+.set-swipe-tip.hide { opacity: 0; }
+
+#rest-sw-alert-row .settings-row-label { min-width: 0; }
+/* === REST ALERT STEPPER === */
+/* narrow phones: the stepper drops under the label (right-aligned) instead of squeezing the text */
+#rest-sw-alert-row { flex-wrap: wrap; row-gap: .5rem; }
+#rest-sw-alert-row .settings-row-label { flex: 1 1 110px !important; }   /* beats the inline flex:1 so the row can wrap */
+.rest-alert-stepper {
+  flex-shrink: 0; display: flex; align-items: center; gap: 2px; margin-left: auto;
+  background: rgba(255,255,255,.08); border-radius: 9px; padding: 2px;
+}
+.rest-alert-stepper button {
+  width: 34px; height: 32px; border: none; border-radius: 7px; background: none;
+  color: var(--accent-text, #A18BFF); font-size: 1.25rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; line-height: 1; -webkit-tap-highlight-color: transparent; position: relative;
+}
+.rest-alert-stepper button::after { content: ''; position: absolute; inset: -6px -5px; }   /* invisible tap zone, about 44 x 44 */
+.rest-alert-stepper button:active:not(:disabled) { background: rgba(139,108,255,.22); }
+.rest-alert-stepper button:disabled { color: var(--tertiary); opacity: .4; cursor: default; }
+.rest-alert-stepper button:focus { outline: none; }
+.rest-alert-stepper button:focus-visible { outline: 2px solid var(--accent-text, #A18BFF); outline-offset: -2px; }
+#rest-alert-val {
+  width: 44px; text-align: center; font-size: .9375rem; font-weight: 700; color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+#rest-alert-val.off { color: var(--tertiary); font-weight: 600; }
+
+
+/* === PROGRESS EXERCISE SEARCH (item 57) === */
+.prog-search-wrap { padding: .5rem var(--gutter) .5rem; }
+.prog-search-empty { padding: 2rem var(--gutter); text-align: center; color: #8E8E93; font-size: .9375rem; overflow-wrap: anywhere; }
+.tab-spacer-resume { font-variant-numeric: tabular-nums; }   /* shows the running workout time */
+
+
+/* === BOTTOM NAV: CLEAN BACKDROP, CALMER RUNNING STATE ===
+   The old frosted backdrop blurred scrolling cards behind the raised button (text and glows showed through).
+   Now a solid app-background fade, only as wide as the phone column, and a thin crisp ring instead of a halo. */
+body::after {
+  left: 50%; right: auto; width: min(100%, 430px); transform: translateX(-50%);
+  height: calc(env(safe-area-inset-bottom, 0px) + 170px);
+  background: linear-gradient(to top, #0A0A0A 0, #0A0A0A calc(env(safe-area-inset-bottom, 0px) + 120px), rgba(10,10,10,0) 100%);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  mask-image: none; -webkit-mask-image: none;
+}
+@media (min-width: 1024px) { body::after { width: 390px; } }
+body.workout-running #home-fab,
+body.workout-running #home-fab:active { box-shadow: 0 0 0 5px #0A0A0A, 0 3px 10px rgba(0,0,0,.45), inset 0 1.5px 0 rgba(255,255,255,.3); }
+.fab-ring { border-width: 1.5px; }
+@keyframes fabPulse {
+  0%   { transform: scale(1);    opacity: .55; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+.tab-spacer-resume { color: #EBEBF5; font-weight: 600; }   /* running time: bright, same size as the other labels */
+/* every tab's scroll area leaves room for the nav bar (top edge env + 100px) so the last card is never hidden behind it */
+body:not(.nav-hidden) .scroll-area { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 130px); }
+
+/* === CENTRE BUTTON: LIVE WORKOUT CAPSULE ===
+   While a workout runs the round button widens into a capsule with a small pulsing
+   "live" dot and the elapsed time. No label under it. Idle state (+ / "Start") is unchanged. */
+.fab-time { display: none; align-items: center; gap: 7px; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1; position: relative; z-index: 1; white-space: nowrap; }
+.fab-time::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; flex-shrink: 0; animation: fabLiveDot 1.6s ease-in-out infinite; }
+@keyframes fabLiveDot { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+body.workout-running .fab-ic-play { display: none; }
+body.workout-running .fab-time { display: flex; }
+body.workout-running .tab-spacer-lbl { display: none !important; }
+body.workout-running #home-fab-wrap { width: 84px; transition: width 250ms ease; }
+/* 52px high (the idle circle is 60px): a slimmer capsule looks lighter and stays clear of the neighbouring tab icons; same centre line as the idle button, so nothing jumps. The press scale and ring shadow keep their transitions. */
+body.workout-running #home-fab { width: 84px; height: 52px; border-radius: 30px; padding: 0 8px; transition: width 250ms ease, height 250ms ease, border-radius 250ms ease, transform .12s, box-shadow .12s; }
+body.workout-running .fab-ring { border-radius: 30px; animation: none; opacity: 0; }   /* the live dot replaces the pulsing ring */
+@media (prefers-reduced-motion: reduce) { .fab-time::before { animation: none; } body.workout-running #home-fab-wrap, body.workout-running #home-fab { transition: none; } }
+
+/* === CENTRE BUTTON: NO LABEL UNDER IT ===
+   The + / live capsule speaks for itself; the "Start" label is gone in every state.
+   The spacer stays (it keeps the gap in the bar and is still tappable). */
+.tab-spacer-lbl { display: none !important; }
+
+/* === CENTRE BUTTON: DUMBBELL ICON SIZE ===
+   The dumbbell is wide and low (about 20 x 11 of the 24-unit box), so it needs a bigger box than the old "+" to fill the circle.
+   Box 30px: about 25px wide, 14px tall, centred in the 60px circle (the shape is symmetric around the box centre). */
+.fab-ic-plus { width: 30px; height: 30px; }
+
+/* === CENTRE BUTTON: STRONGER "LIVE" PULSE WHILE A WORKOUT RUNS ===
+   The capsule breathes with a violet glow (the dark 5px separation ring stays) and the
+   live dot blinks deeper. Reduced motion: no animation. */
+@keyframes fabLiveGlow {
+  0%, 100% { box-shadow: 0 0 0 5px #0A0A0A, 0 0 0 5px rgba(139,108,255,0),   0 3px 10px rgba(0,0,0,.45), inset 0 1.5px 0 rgba(255,255,255,.3); }
+  50%      { box-shadow: 0 0 0 5px #0A0A0A, 0 0 0 9px rgba(139,108,255,.55), 0 0 18px 3px rgba(139,108,255,.4), inset 0 1.5px 0 rgba(255,255,255,.3); }
+}
+@keyframes fabLiveDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .15; transform: scale(.7); } }
+body.workout-running #home-fab { animation: fabLiveGlow 1.8s ease-in-out infinite; }
+body.workout-running #home-fab:active { animation: none; }
+.fab-time::before { animation-duration: 1.2s; }
+@media (prefers-reduced-motion: reduce) { body.workout-running #home-fab { animation: none; } }
+
+/* === JOURNEY PROGRESS DURING THE WORKOUT (item 65) === */
+.ex-journey-status { margin: .25rem 1rem .125rem; font-size: 12px; font-weight: 600; color: #FF9F0A; }
+.ex-journey-status.ok { color: #30D158; }
+.ex-journey-status { overflow-wrap: anywhere; line-height: 1.35; }
+@media (max-width: 360px) { .ex-journey-status { margin-left: .75rem; margin-right: .75rem; } }   /* same inset as the journey tag at 360px */
+.ws-journey-warning { margin: 0 0 .75rem; padding: .625rem .75rem; border-radius: 12px; background: rgba(255,159,10,.12); text-align: left; max-height: 40vh; overflow-y: auto; }
+.ws-jw-head { font-size: .875rem; font-weight: 700; color: #FF9F0A; margin-bottom: .25rem; }
+.ws-jw-line { font-size: .8125rem; color: #EBEBF5; line-height: 1.45; overflow-wrap: anywhere; }

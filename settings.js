@@ -8,6 +8,11 @@
     const cdBtn = document.getElementById('break-mode-cd');
     const row   = document.getElementById('break-timer-mode-row');
     if (row) row.style.display = _getRestTimerEnabled() ? '' : 'none';
+    // === REST STOPWATCH AUDIO ALERT ===
+    /* only relevant when the rest timer is on and in stopwatch mode */
+    const alRow = document.getElementById('rest-sw-alert-row');
+    if (alRow) alRow.style.display = (_getRestTimerEnabled() && mode === 'stopwatch') ? '' : 'none';
+    _syncRestAlertSeg();
     if (!swBtn || !cdBtn) return;
     /* shared sliding pill supplies the highlight — buttons only change text colour */
     swBtn.classList.toggle('active', mode === 'stopwatch');
@@ -22,6 +27,33 @@
       if (firstTime) initSegmentedPill(seg); else moveSegmentedPill(seg, idx, 2);
       if (pill) pill.style.width = 'calc((100% - 8px) / 2)';
     }
+  }
+
+  // === REST STOPWATCH AUDIO ALERT (stepper: Off, 0:30 … 5:00 in 15 s steps) ===
+  const _REST_ALERT_MIN = 30, _REST_ALERT_MAX = 300, _REST_ALERT_STEP = 15;
+  function _syncRestAlertSeg() {
+    const minus = document.getElementById('rest-alert-minus');
+    const plus  = document.getElementById('rest-alert-plus');
+    const val   = document.getElementById('rest-alert-val');
+    if (!minus || !plus || !val) return;
+    if (!minus.dataset.wired) {
+      minus.dataset.wired = '1';
+      minus.addEventListener('click', () => {
+        const c = _getRestSwAlert();
+        _setRestSwAlert(c <= _REST_ALERT_MIN ? 0 : c - _REST_ALERT_STEP);
+        _syncRestAlertSeg();
+      });
+      plus.addEventListener('click', () => {
+        const c = _getRestSwAlert();
+        _setRestSwAlert(c < _REST_ALERT_MIN ? _REST_ALERT_MIN : Math.min(_REST_ALERT_MAX, c + _REST_ALERT_STEP));
+        _syncRestAlertSeg();
+      });
+    }
+    const c = _getRestSwAlert();
+    val.textContent = c ? Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0') : 'Off';
+    val.classList.toggle('off', !c);
+    minus.disabled = !c;
+    plus.disabled  = c >= _REST_ALERT_MAX;
   }
 
   function ksEditRender() {
@@ -206,7 +238,8 @@
     { id: 'xp',       label: 'XP & badges',         keys: ['xpData', 'badgeData', 'plantLog', 'plantName', 'plantType'], prefixes: [] },
     { id: 'settings', label: 'Settings & goals',    keys: ['freqGoal', 'volumeGoal', 'exerciseGoal', 'userBW', 'userHeight', 'warmupGeneralRoutine', 'warmupStrengthRoutine',
       'warmupGeneralEnabled', 'warmupStrengthEnabled', 'startWithWarmup', 'killerSetRoutine', 'restTimerEnabled', 'breakTimerMode', 'ghostMode',
-      'exLibExpand1', 'histFolderState', 'progCatCollapsed', 'progressRange', 'chartTapHintDone'], prefixes: [] },
+      'exLibExpand1', 'histFolderState', 'progCatCollapsed', 'progressRange', 'chartTapHintDone',
+      'restStopwatchAlert', 'setSwipeTipDone'], prefixes: [] },
   ];
 
   /* Category id for a key, or null for transient keys and geminiApiKey. */
