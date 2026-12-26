@@ -13,7 +13,6 @@ Rules for this file: Claude Code does not start items on its own. Items move bet
 
 ## C. NEXT FEATURES (in this order; prioritised 18 Nov 2026: bugs first, then what Joel feels in every workout, then quick wins, then engagement, then bigger features, last what is blocked)
 Bugs and fixes from Joel's notes (added 21 Dec 2026, not yet prioritised; bugs go before features):
-- 55. When an exercise of a journey is swapped or adjusted, its planned reps should adjust too.
 
 Ordered list:
 1. 11. Week preview (what is coming this week)
@@ -36,6 +35,18 @@ New features from Joel's notes (added 21 Dec 2026, not yet prioritised; Joel dec
 - 62. Rest break statistics per exercise: collect the break durations from after the first exercise until the break before the last one, to identify how much rest is best for each exercise.
 - 64. An exercise added before or after a journey training in the same session (not part of the journey training) shows the kg and reps/seconds of the last time it was trained by default, so Joel sees whether he beat his last time.
 - 65. Show the progress of the journey training while training (inside the workout screen).
+- 70. Week planner for journeys (planned with Joel 26 Dec 2026, not built yet).
+  - Only journeys are planned. Own plans and extra exercises are not part of it; extras are added by hand during a training.
+  - Joel sets his training days. Per day: how many trainings and how long they may take (minutes).
+  - Each journey already knows its sessions per week and each session's duration. The app spreads the sessions over Joel's days, one journey session per training slot (no merging), and only where the session fits the slot's time.
+  - Too many sessions for the slots: assumption until Joel says otherwise. The journey that is furthest behind gets priority, and the others move to next week (their journey slows down).
+  - Recovery: no sessions of the same muscle area (category) on back-to-back days, and hard sessions are spread out.
+  - Missed day: the training moves to the next free slot automatically. Joel can also move trainings between days himself.
+  - The start sheet offers: Today's training (top, recommended), any single journey session, a plan, or a free training. Summary shows Today's training and a This week view.
+  - What counts: a planned day counts as done only when its scheduled journey session is done. A free training does not count.
+  - A new week is planned automatically, with no confirmation.
+  - Data: needs new saved data for the schedule and the planned week (for example "weekSchedule" and "weekPlan"), mapped in backup and sync. Confirm names with Joel before building.
+  - Phases: 1) set days, automatic planning, Today's training in Summary and the start sheet. 2) Moving trainings, missed-day handling, recovery rules. 3) This week view polish and statistics (planned vs done).
 
 ## D. MAINTENANCE AND IDEAS
 19. Cache busting: add a version number to the script and style links in index.html so phones fetch fresh files after each push (the home screen app kept old files for a long time after the sync release).

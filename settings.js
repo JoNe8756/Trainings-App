@@ -239,7 +239,7 @@
     { id: 'settings', label: 'Settings & goals',    keys: ['freqGoal', 'volumeGoal', 'exerciseGoal', 'userBW', 'userHeight', 'warmupGeneralRoutine', 'warmupStrengthRoutine',
       'warmupGeneralEnabled', 'warmupStrengthEnabled', 'startWithWarmup', 'killerSetRoutine', 'restTimerEnabled', 'breakTimerMode', 'ghostMode',
       'exLibExpand1', 'histFolderState', 'progCatCollapsed', 'progressRange', 'chartTapHintDone',
-      'restStopwatchAlert', 'setSwipeTipDone'], prefixes: [] },
+      'restStopwatchAlert', 'setSwipeTipDone', 'weekSchedule'], prefixes: [] },
   ];
 
   /* Category id for a key, or null for transient keys and geminiApiKey. */

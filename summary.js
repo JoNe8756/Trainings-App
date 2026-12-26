@@ -9,19 +9,22 @@
     ph.insertAdjacentHTML('beforebegin', `
     <div id="xp-card" class="sum-xp-wrap"></div>
     <div id="sum-cal-card" class="sum-cal-wrap"></div>
-    <div id="active-journeys-section"></div>
+    <div id="week-plan-section"></div>
+    <!-- === SUMMARY: JOURNEYS AND LAST TRAINING HIDDEN (Joel, 26 Dec 2026) ===
+         kept in the page (hidden) because other code still renders into them -->
+    <div id="active-journeys-section" style="display:none"></div>
     <div id="goals-section-label" class="sum-title" style="display:none">Goals</div>
     <div id="goals-section" class="sum-goals" style="display:none"></div>
     <div id="highlights-section"><div id="highlights-list" class="sum-chips"></div></div>
-    <div class="sum-title">Last training</div>
-    <div id="recent-list">
+    <div class="sum-title" style="display:none">Last training</div>
+    <div id="recent-list" style="display:none">
       <div class="empty-state">
         <span class="empty-state-emoji">🏋️</span>
         <div class="empty-state-title">No Workouts Yet</div>
         Tap Start Workout to log your first session.
       </div>
     </div>
-    <div style="height:7rem"></div>
+    <div style="height:1.5rem"></div>
 `);
     ph.remove();
   })();
@@ -75,6 +78,8 @@
     /* Read fresh from localStorage every render so the section shows on first
        load without needing to visit the Journeys tab first. */
     try { _journeys = JSON.parse(localStorage.getItem('trainingJourneys') || '[]'); } catch (e) { _journeys = []; }
+    // === WEEK PLANNER (item 70): refresh the This week card with the journeys ===
+    if (typeof renderWeekPlan === 'function') renderWeekPlan();
     const active = _journeys.filter(j => (j.completedSessions || []).length > 0);
     if (!active.length) { el.innerHTML = ''; return; }
     // === JOURNEY STACK ===
@@ -641,8 +646,19 @@
   let _calPickedKey = null;  /* day whose trainings are listed under the grid */
 
   function renderTrainingCalendar() {
-    const host = document.getElementById('sum-cal-card');
+    // === CALENDAR MERGED INTO "THIS WEEK" (Joel, 26 Dec 2026) ===
+    /* With training days set, the month grid lives inside the This week card (#wp-month,
+       shown when the card is unfolded) and the separate calendar card is hidden. */
+    const standalone = document.getElementById('sum-cal-card');
+    const merged = typeof wpHasSchedule === 'function' && wpHasSchedule();
+    if (standalone) { standalone.style.display = merged ? 'none' : ''; if (merged) standalone.innerHTML = ''; }
+    const host = merged ? document.getElementById('wp-month') : standalone;
     if (!host) return;
+    /* planned journey sessions of this week, shown as rings on their days */
+    const plannedKeys = new Set();
+    if (merged && _calMonthOffset === 0 && typeof wpBuildWeek === 'function') {
+      try { wpBuildWeek().days.forEach(d => { if (!d.isPast && d.slots.some(sl => sl.state === 'planned')) plannedKeys.add(`${d.date.getFullYear()}-${d.date.getMonth()}-${d.date.getDate()}`); }); } catch (e) {}
+    }
     const key = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
     const byDay = {};   /* day key -> workouts of that day, newest first */
     (typeof workouts !== 'undefined' && Array.isArray(workouts) ? workouts : []).forEach(w => {
@@ -665,7 +681,7 @@
       const d = new Date(y, m, day), k = key(d);
       const n = (byDay[k] || []).length, on = n > 0;
       if (on) count++;
-      const cls = ['sum-cal-day', on ? 'on' : '', k === todayKey ? 'today' : '', d > now ? 'future' : '', k === _calPickedKey ? 'picked' : ''].filter(Boolean).join(' ');
+      const cls = ['sum-cal-day', on ? 'on' : '', k === todayKey ? 'today' : '', d > now ? 'future' : '', k === _calPickedKey ? 'picked' : '', plannedKeys.has(k) && !on ? 'planned' : ''].filter(Boolean).join(' ');
       cells += on
         ? `<button class="${cls}" data-k="${k}" aria-label="${n} training${n === 1 ? '' : 's'} on ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}"><span>${day}</span>${n > 1 ? '<i class="sum-cal-multi"></i>' : ''}</button>`
         : `<div class="${cls}"><span>${day}</span></div>`;
@@ -677,7 +693,7 @@
       ? (isCurrent ? 'No training yet this month' : 'No training this month')
       : `${count} training day${count === 1 ? '' : 's'} ${isCurrent ? 'this month' : 'in ' + first.toLocaleDateString('en-US', { month: 'long' })}`;
 
-    host.innerHTML = `<div class="sum-cal">
+    host.innerHTML = `<div class="sum-cal${merged ? ' sum-cal-merged' : ''}">
       <div class="sum-cal-head">
         <button class="sum-cal-nav" data-dir="-1" aria-label="Previous month">‹</button>
         <span class="sum-cal-month">${monthName}</span>

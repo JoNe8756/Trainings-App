@@ -332,7 +332,7 @@
   let _journeyWarmupNext = false;
 
   function _startWorkoutMaybeWarmup(planId /* null = blank */) {
-    const warmup = document.getElementById('sc-warmup-toggle')?.checked ?? _getWarmupPref();
+    const warmup = document.getElementById('sc-warmup-toggle')?.checked ?? _scWarmupOn();
     if (warmup) {
       startWithWarmup(planId);   /* startWithWarmup calls closeStartChoice internally */
     } else {
@@ -359,74 +359,73 @@
     return 'strength sequence only';
   }
 
-  function _renderStartChoice() {
+  // === START SHEET: CLEAN LAYOUT (Joel, 26 Dec 2026) ===
+  /* Main view: today's scheduled training as one highlighted card (week planner, item 70),
+     then three short choices — Journey session ›, Training plan ›, Free training — and a
+     one-line warm-up switch. Journey and plan lists open as a second step in the same sheet. */
+  let _scView = 'main';
+  function _scWarmupOn() { return _warmupRowSummary() !== null && _getWarmupPref(); }
+  function _scOpenJourney(id) {
+    _journeyWarmupNext = _scWarmupOn();   /* remember the warm-up choice for the journey start */
+    closeStartChoice();
+    openJourneySheet(Number(id), 'library');
+  }
+
+  function _renderStartChoice(view) {
+    _scView = view || 'main';
     const el = document.getElementById('start-choice-content');
-    const warmupOn = _getWarmupPref();
-    const sectionLabel = txt =>
-      `<div style="font-size:.625rem;font-weight:700;letter-spacing:.08em;color:var(--tertiary);
-                   text-transform:uppercase;margin:.875rem 0 .375rem;padding-left:.125rem">${txt}</div>`;
+    const jRows = _journeys.map(j => ({ j, next: _journeyNextSession(j) })).filter(r => r.next);
+    const chev = '<svg class="sc-chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,1.5 6.5,6.5 1.5,11.5"/></svg>';
+    const row = (attrs, icon, title, sub, withChev) =>
+      `<button type="button" class="sc-row" ${attrs}><span class="sc-ic">${icon}</span><span class="sc-txt"><span class="sc-t">${title}</span>${sub ? `<span class="sc-s">${sub}</span>` : ''}</span>${withChev ? chev : ''}</button>`;
 
+    if (_scView === 'journeys' || _scView === 'plans') {
+      const isJ = _scView === 'journeys';
+      const items = isJ
+        ? jRows.map(r => row(`data-sc-j="${r.j.id}" style="--jc:${getJourneyColor(r.j.id)}"`, '<span class="sc-jdot"></span>', _esc(r.j.name),
+            'Week ' + r.next.week + ' · ' + _esc(r.next.s.planName || r.next.s.day || ('Session ' + (r.next.si + 1))), true))
+        : plans.map(p => row(`data-sc-p="${p.id}"`, '📋', _esc(p.name),
+            _esc(p.exercises.slice(0, 3).map(e => _normPlanEx(e).name).join(', ') + (p.exercises.length > 3 ? '…' : '')), true));
+      el.innerHTML = `
+        <div class="sc-head"><button type="button" class="sc-back" id="sc-back">‹ Back</button><div class="sc-title">${isJ ? 'Journey session' : 'Training plan'}</div><span class="sc-head-pad"></span></div>
+        <div class="sc-list">${items.join('') || `<div class="sc-empty">${isJ ? 'No journey with an open session.' : 'Create plans in the Library tab.'}</div>`}</div>`;
+      el.querySelector('#sc-back').addEventListener('click', () => _renderStartChoice('main'));
+      el.querySelectorAll('[data-sc-j]').forEach(b => b.addEventListener('click', () => _scOpenJourney(b.dataset.scJ)));
+      el.querySelectorAll('[data-sc-p]').forEach(b => b.addEventListener('click', () => _startWorkoutMaybeWarmup(Number(b.dataset.scP))));
+      return;
+    }
+
+    /* main view */
+    const wpT = typeof wpTodaysTraining === 'function' ? wpTodaysTraining() : null;
+    const todayHTML = wpT ? `
+      <button type="button" class="sc-today" id="sc-today" style="--jc:${getJourneyColor(wpT.journey.id)}">
+        <span class="sc-today-lbl">TODAY'S TRAINING</span>
+        <span class="sc-today-name">${wpT.entries.length > 1 ? wpT.entries.length + ' journey sessions' : _esc(wpT.item.s.planName || wpT.item.s.day || ('Session ' + (wpT.item.si + 1)))}</span>
+        <span class="sc-today-sub">${wpT.entries.length > 1 ? _esc(wpT.entries.map(e => e.journey.name).join(' + ')) : _esc(wpT.journey.name) + ' · Week ' + wpT.item.week}</span>
+        <span class="sc-today-go">Start</span>
+      </button>` : '';
     const warmupSummary = _warmupRowSummary();
-    const warmupRowHTML = warmupSummary === null ? '' : `
-      <div style="display:flex;align-items:center;justify-content:space-between;
-                  background:var(--card);border-radius:.75rem;padding:.625rem .875rem;
-                  margin-bottom:.25rem">
-        <div>
-          <div style="font-size:.9375rem;font-weight:600;color:var(--label)">🔥 Include Warmup</div>
-          <div style="font-size:.75rem;color:var(--tertiary);margin-top:.125rem">${warmupSummary}</div>
-        </div>
-        <label class="settings-toggle" style="flex-shrink:0;margin-left:.75rem">
-          <input type="checkbox" id="sc-warmup-toggle" ${warmupOn ? 'checked' : ''}
-            onchange="_setWarmupPref(this.checked)">
-          <div class="settings-toggle-track"></div>
-        </label>
-      </div>`;
-
-    // === JOURNEY SESSION ROWS (start choice) ===
-    const _jRows = _journeys.map(j => ({ j, next: _journeyNextSession(j) })).filter(r => r.next);
-    const journeyRowsHTML = _jRows.length ? `
-      ${sectionLabel('Journey session')}
-      <div class="wizard-choices" style="margin-bottom:.25rem">
-        ${_jRows.map(r => `<button class="wizard-choice" data-jqs-id="${r.j.id}">
-          🧭 ${_esc(r.j.name)}<small>Week ${r.next.week} - Session ${r.next.si + 1}: ${_esc(r.next.s.planName || r.next.s.day || '')}</small>
-        </button>`).join('')}
-      </div>` : '';
-
     el.innerHTML = `
-      <div class="wizard-step-q" style="margin-bottom:.875rem">Start Workout</div>
-
-      ${journeyRowsHTML}
-
-      ${warmupRowHTML}
-
-      ${sectionLabel('Freeform')}
-      <div class="wizard-choices"${plans.length ? ' style="margin-bottom:.25rem"' : ''}>
-        <button class="wizard-choice" onclick="_startWorkoutMaybeWarmup(null)">
-          🏃 Blank Workout<small>Choose exercises as you go</small>
-        </button>
+      <div class="sc-title sc-title-main">Start Workout</div>
+      ${todayHTML}
+      <div class="sc-list">
+        ${jRows.length ? row('id="sc-journeys"', '🧭', 'Journey session', jRows.length + ' journey' + (jRows.length > 1 ? 's' : ''), true) : ''}
+        ${plans.length ? row('id="sc-plans"', '📋', 'Training plan', plans.length + ' plan' + (plans.length > 1 ? 's' : ''), true) : ''}
+        ${row('id="sc-free"', '🏃', 'Free training', 'Choose exercises as you go', false)}
       </div>
-
-      ${plans.length ? `
-        ${sectionLabel('Training Plans')}
-        <div class="wizard-choices">
-          ${plans.map(p => {
-            const sub = p.exercises.slice(0, 3).map(e => _normPlanEx(e).name).join(', ') + (p.exercises.length > 3 ? '…' : '');
-            return `<button class="wizard-choice" onclick="_startWorkoutMaybeWarmup(${p.id})">
-              📋 ${p.name}<small>${sub || `${p.exercises.length} exercise${p.exercises.length !== 1 ? 's' : ''}`}</small>
-            </button>`;
-          }).join('')}
-        </div>
-      ` : `<div style="font-size:.8125rem;color:var(--tertiary);text-align:center;padding:.5rem 0 .25rem">Create plans in the Library tab</div>`}
-
-      <div class="wizard-footer" style="margin-top:.875rem">
-        <button class="wizard-btn-back" onclick="closeStartChoice()">Cancel</button>
-      </div>`;
-
-    el.querySelectorAll('[data-jqs-id]').forEach(btn => btn.addEventListener('click', () => {
-      _journeyWarmupNext = !!document.getElementById('sc-warmup-toggle')?.checked;   /* remember the warm-up choice for the journey start */
-      closeStartChoice();
-      openJourneySheet(Number(btn.dataset.jqsId), 'library');
-    }));
+      ${warmupSummary === null ? '' : `
+      <label class="sc-warmup">
+        <span class="sc-warmup-txt">🔥 Warm-up first <span class="sc-warmup-sub"></span></span>
+        <span class="settings-toggle"><input type="checkbox" id="sc-warmup-toggle" ${_getWarmupPref() ? 'checked' : ''}><span class="settings-toggle-track"></span></span>
+      </label>`}
+      <button type="button" class="sc-cancel" id="sc-cancel">Cancel</button>`;
+    const wsub = el.querySelector('.sc-warmup-sub'); if (wsub) wsub.textContent = '· ' + warmupSummary;
+    const wt = el.querySelector('#sc-warmup-toggle'); if (wt) wt.addEventListener('change', () => _setWarmupPref(wt.checked));
+    const t = el.querySelector('#sc-today'); if (t) t.addEventListener('click', () => { const w = _scWarmupOn(); closeStartChoice(); wpStartToday('library', w); });
+    el.querySelector('#sc-journeys')?.addEventListener('click', () => _renderStartChoice('journeys'));
+    el.querySelector('#sc-plans')?.addEventListener('click', () => _renderStartChoice('plans'));
+    el.querySelector('#sc-free').addEventListener('click', () => _startWorkoutMaybeWarmup(null));
+    el.querySelector('#sc-cancel').addEventListener('click', closeStartChoice);
   }
 
   function closeStartChoice() {
@@ -452,6 +451,32 @@
     persistActiveWorkout();
     showWorkoutScreen();
     await addExercise();
+  }
+
+  // === WEEK PLANNER (item 70): ONE TRAINING WITH SEVERAL JOURNEY SESSIONS ===
+  /* Starts an empty workout and adds each planned journey session like the + button does,
+     so every session is checked and counted on its own at Finish. */
+  function _startCombinedJourneyWorkout(entries) {
+    closeStartChoice();
+    _activeJourneyRef = null;
+    _workoutJourneyAdds = [];
+    exerciseCount  = 0;
+    activePlanData = null;
+    _workoutActive = true;
+    _sessionRestEnabled = null;
+    _killerRoutine = [];
+    _killerResults = [];
+    _killerStep    = 0;
+    _wscHideAll();
+    document.getElementById('exercise-list').innerHTML = '';
+    document.getElementById('timer').textContent = '00:00';
+    document.getElementById('plan-banner').style.display = 'none';
+    startTimer();
+    showWorkoutScreen();
+    (entries || []).forEach(e => _addJourneySessionToWorkout(e.journey.id, e.item.wi, e.item.si));
+    _exCurrentIdx = 0;
+    _exNavUpdate();
+    persistActiveWorkout();
   }
 
   function startFromPlanChoice(planId) {
@@ -2625,6 +2650,62 @@
     note.textContent = planned && cur && cur !== planned ? ' · planned: ' + planned : '';
   }
 
+  // === SWAP: MATCH THE TARGET TO THE NEW EXERCISE (Joel, 26 Dec 2026) ===
+  /* When a journey exercise is swapped, the planned reps/seconds are converted so the
+     set stays about as hard as planned:
+     • Personal (preferred): your own capacity in both exercises from your history
+       (same estimate the ⚡ effort score uses). Planned 8 of your possible 12 → the same
+       share of what you can do in the new exercise.
+     • Fallback (no history for one of them): library difficulty, each level harder
+       = 25 % fewer reps/seconds, each level easier = 33 % more.
+     The original target always comes from the journey itself, so swapping back restores it.
+     Results are whole reps (min 1) or seconds rounded to 5 (min 5). */
+  const SWAP_LEVEL_FACTOR = 0.75;
+  function _swapPossibleReps(name) {
+    const meta = getExMeta(name);
+    const noKg = meta.type === 'w';
+    const cap  = _effortCapacity(name, Date.now() + 1, noKg);
+    if (!(cap > 0)) return 0;
+    if (meta.tb) return cap / (_effortLoad(meta, 0) || 1);
+    if (noKg) return cap;
+    const L = _effortLoad(meta, 0);
+    return L > 0 ? 30 * (cap / L - 1) : 0;
+  }
+  function _journeyOriginalReps(card) {
+    const key = card.dataset.journeyKey || '', planned = card.dataset.plannedName || '';
+    const parts = key.split('-');
+    if (parts.length >= 3) {
+      const si = +parts.pop(), wi = +parts.pop(), id = +parts.join('-');
+      const j = (typeof _journeys !== 'undefined' ? _journeys : []).find(x => x.id === id);
+      const sess = j && ((j.weeks || [])[wi] || {}).sessions?.[si];
+      const pe = sess && (sess.exercises || []).find(e => e.name === planned);
+      if (pe && parseFloat(pe.reps) > 0) return parseFloat(pe.reps);
+    }
+    if (!card.dataset.origPlannedReps) card.dataset.origPlannedReps = card.dataset.plannedReps || '0';
+    return parseFloat(card.dataset.origPlannedReps) || 0;
+  }
+  function _swapTargetFor(card, name) {
+    const planned = card.dataset.plannedName || '';
+    const orig = _journeyOriginalReps(card);
+    if (!(orig > 0) || name === planned) return orig;
+    const pA = _swapPossibleReps(planned), pB = _swapPossibleReps(name);
+    let ratio;
+    if (pA > 0 && pB > 0) ratio = Math.min(3, Math.max(1 / 3, pB / pA));
+    else ratio = Math.pow(SWAP_LEVEL_FACTOR, (getExMeta(name).diff || 0) - (getExMeta(planned).diff || 0));
+    const raw = orig * ratio;
+    return getExMeta(name).tb ? Math.max(5, Math.round(raw / 5) * 5) : Math.max(1, Math.round(raw));
+  }
+  function _applySwapTarget(card, name) {
+    const target = _swapTargetFor(card, name);
+    if (!(target > 0)) return;
+    card.dataset.plannedReps = String(target);
+    /* journey sessions added with the + button keep their own planned list: update it too */
+    (_workoutJourneyAdds || []).forEach(rec => {
+      if (rec.key !== card.dataset.journeyKey) return;
+      (rec.exercises || []).forEach(pe => { if (pe.name === card.dataset.plannedName) pe.plannedReps = target; });
+    });
+  }
+
   function _swapCandidates(card) {
     const planned = card.dataset.plannedName || '';
     const lib = getExLib();
@@ -2655,7 +2736,7 @@
     el.className = 'sds-backdrop';
     el.innerHTML = '<div class="sds-sheet"><div class="sds-title">Swap exercise</div><div class="jswap-sub"></div><div class="jswap-list"></div><button class="sds-later" id="jswap-close">Cancel</button></div>';
     document.body.appendChild(el);
-    el.querySelector('.jswap-sub').textContent = 'Planned: ' + planned + '. Only similar exercises are offered: same category, same way of logging and within one difficulty level.';
+    el.querySelector('.jswap-sub').textContent = 'Planned: ' + planned + '. Only similar exercises are offered: same category, same way of logging and within one difficulty level. Your target is adjusted to the exercise you pick.';
     const box = el.querySelector('.jswap-list');
     if (!list.length) {
       const d = document.createElement('div');
@@ -2668,7 +2749,9 @@
       b.className = 'jswap-item';
       const n = document.createElement('span'); n.className = 'jswap-name'; n.textContent = x.name;
       const t = document.createElement('span'); t.className = 'jswap-rel';
+      const _tg = _swapTargetFor(card, x.name), _unit = getExMeta(x.name).tb ? ' s' : ' reps';
       t.textContent = x.isPlanned ? 'Planned exercise' : (x.rel === 0 ? 'Same level' : (x.rel < 0 ? 'A bit easier' : 'A bit harder'));
+      if (_tg > 0) { const g = document.createElement('span'); g.className = 'jswap-tgt'; g.textContent = _tg + _unit; t.appendChild(g); }
       b.append(n, t);
       b.addEventListener('click', () => { _doJourneySwap(card, x.name); close(); });
       box.appendChild(b);
@@ -2682,6 +2765,7 @@
   function _doJourneySwap(card, name) {
     const inp = card.querySelector('.exercise-head input');
     if (!inp || inp.value.trim() === name) return;
+    _applySwapTarget(card, name);   /* planned reps/seconds follow the new exercise */
     inp.value = name;
     inp.dispatchEvent(new Event('input', { bubbles: true }));   /* refreshes intensity, ghost hint and how-to */
     /* the open set still shows grey suggestions of the old exercise: replace them with the new exercise's.
@@ -2702,7 +2786,8 @@
     _updateRestRec(card.id);
     _swapNoteRefresh(card);
     persistActiveWorkout();
-    showToast('Swapped to ' + name);
+    const _tgt = parseFloat(card.dataset.plannedReps) || 0;
+    showToast('Swapped to ' + name + (_tgt > 0 ? ' · target ' + _tgt + (getExMeta(name).tb ? ' s' : ' reps') : ''));
   }
 
   // === JOURNEY PROGRESS DURING THE WORKOUT (item 65) ===
@@ -2897,6 +2982,9 @@
     if (workouts[0] && workouts[0].duration > 0) { j.completedDurations = j.completedDurations || {}; j.completedDurations[token] = workouts[0].duration; _persistJourneys(); }
     if (!j.completedSessions.includes(token)) {
       j.completedSessions.push(token);
+      /* week planner (item 70) needs the day it was done */
+      j.completedDates = j.completedDates || {};
+      j.completedDates[token] = new Date().toISOString();
       _persistJourneys();
       if (typeof addXP === 'function') addXP(XP_RULES.journeySession, 'journey_session');
     }

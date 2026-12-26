@@ -21,6 +21,7 @@ See ARCHITECTURE.md for full detail. Summary:
 - xp.js — XP & Levels detail screen (opened from Summary XP card)
 - badges.js — badge definitions, earned state (badgeData), Badges screen
 - journey-quickstart.js — journey session preview sheet (Summary Continue, + button Journey session rows)
+- week-planner.js — week planner (item 70): training days setup ("weekSchedule"), plans journey sessions into the week (worked out live, not stored), This week card on Summary, Today's training in the start sheet
 - sync.js — Supabase client, auth helpers, two-way sync (tracks dirty categories, pushes to Supabase user_data using EXPORT_CATEGORIES ids, downloads, asks on first login and on conflicts, keeps safety copies in "syncSafety" (transient); SYNC_EXCLUDED_KEYS stay local). Keys starting with "sb-" are auth session keys, excluded from backups. NEVER add the secret/service_role key.
 - settings.js — all Settings screens, data import/export
 
@@ -83,7 +84,7 @@ across all segmented controls in the app.
 workouts, plans, exLib, customExMeta, trainingJourneys, xpData,
 badgeData, freqGoal, volumeGoal, exerciseGoal, userBW, userHeight,
 geminiApiKey, warmup*, killerSet*, restTimerEnabled, breakTimerMode,
-ghostMode, restStopwatchAlert, setSwipeTipDone,
+ghostMode, restStopwatchAlert, setSwipeTipDone, weekSchedule,
 restPerf:<exerciseName>. Export/import work on all keys
 except _TRANSIENT_KEYS in settings.js; they are category-based via
 EXPORT_CATEGORIES in settings.js (add every new key there; unmapped
